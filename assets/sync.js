@@ -7,7 +7,7 @@
    열쇠가 든 링크로 한 번 들어오면 이 브라우저에, 들어온 사람의 칸 이름 아래에 적어 두고 주소창에서는 지운다.
 
    보관함의 주소는 바뀔 수 있다. 지금 주소는 같은 출처의 ENTRY 파일에 잠겨 올라오고, 열쇠로 자기 칸만 푼다.
-   그 칸에 적힌 곳 가운데 주소가 /box/<상자 이름> 으로 끝나는 것이 상자다.
+   그 칸에 적힌 곳 가운데 주소가 /u/<이름>/ 으로 끝나는 것이 내 자리이고, 그 아래 box/math 가 이 사이트의 상자다.
    잠그는 형식은 그 파일을 올리는 쪽(v1)과 같아야 한다. 형식이 바뀌면 여기서는 「닿지 않음」이 된다.
 
    상자에는 글 한 덩이가 들어간다: { v: 1, who: 칸 이름, at: 올린 때, docs: { 자료 이름: 그 자료의 기록 } }
@@ -17,7 +17,8 @@
   var gate = window.MathGate, who = gate && gate.id ? gate.id : '';
   var ENTRY = '/a/d.json';
   var LABEL = new TextEncoder().encode('alfred-entry/v1');
-  var BOX = /^(https:\/\/[^\s"'<>\/]+|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)\/box\/[A-Za-z0-9_-]{24,64}$/;
+  var PLACE = /^(https:\/\/[^\s"'<>\/]+|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)\/u\/[A-Za-z0-9_-]{24,64}\/$/;
+  var SLOT = 'box/math';
   var KEYNAME = who ? 'math.sync.v1.' + who : '';
   var subtle = window.crypto && window.crypto.subtle;
   var state = { on: false, ok: null, at: 0 };   // on: 열쇠가 있다. ok: null 아직 모름, true 닿았다, false 닿지 않는다. at: 마지막으로 맞춘 때
@@ -75,9 +76,9 @@
     var res = await fetch(ENTRY + '?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('주소 파일 ' + res.status);
     var mine = await openSlot(await res.json(), key);
-    var hit = ((mine && mine.services) || []).filter(function (s) { return s && typeof s.url === 'string' && BOX.test(s.url); })[0];
-    if (!hit) throw new Error('상자 없음');
-    return hit.url;
+    var hit = ((mine && mine.services) || []).filter(function (s) { return s && typeof s.url === 'string' && PLACE.test(s.url); })[0];
+    if (!hit) throw new Error('자리 없음');
+    return hit.url + SLOT;
   }
   // 주소를 모르거나 바뀌었으면 한 번 다시 찾아서 해 본다
   async function reach(work) {
