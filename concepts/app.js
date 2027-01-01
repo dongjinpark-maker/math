@@ -69,7 +69,7 @@
     }).join('');
   }
 
-  /* ── 이 기기의 브라우저에만 남는 것: 다시 볼 개념, 열어 본 개념, 마지막으로 읽던 곳 ── */
+  /* ── 브라우저에 남는 것(보관 링크가 있으면 보관함에도 둔다): 다시 볼 개념, 열어 본 개념, 마지막으로 읽던 곳 ── */
   // 저장 이름은 'mathwords.marks.v2' 꼴로 쓰고, 칸이 있으면 'mathwords.<칸 이름>.marks.v2'로 남긴다.
   const slot = k => WHO ? k.replace(/^mathwords\./, 'mathwords.' + WHO + '.') : k;
   const store = {
@@ -194,6 +194,7 @@
     running = (async () => { do { again = false; await syncOnce(); } while (again && SYNC.state.ok); })().finally(() => { running = null; });
     return running;
   }
+  const memoHint = () => (SYNC && SYNC.state.key ? '' : '이 기기의 브라우저에만 남습니다. ') + NOTE_MAX + '자까지.';   // 보관 링크가 있으면 사실이 아닌 말은 뺀다
   const OTHER = '방금 연 보관 링크는 다른 번호의 것이라 쓰지 않았습니다. 「자료 목록」 아래의 「다른 번호로 들어가기」에서 그 링크와 짝이 되는 번호로 들어온 뒤 링크를 다시 열어 주세요.';
   const clock = t => { const d = new Date(t); return `${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분`; };
   const syncLine = () => !SYNC || !SYNC.state.key ? '이 기록은 이 기기의 이 브라우저에만 있습니다. 직접 내보내서 보내지 않으면 누구에게도 가지 않습니다.'
@@ -212,6 +213,7 @@
         if (SYNC.state.on) syncNow();
       }
       const el = $('#syncline'); if (el) el.textContent = syncLine();
+      const mh = $('#memohint'); if (mh) mh.textContent = memoHint();
     });
     // 떠날 때 아직 올리지 않은 것이 있으면 바로 보낸다. 상자가 그사이 바뀌었으면 받지 않으므로, 페이지가 살아 있으면 다시 맞춘다.
     const leave = () => {
@@ -439,7 +441,7 @@
       ${t.rel.length ? `<section class="sec"><h3>이어진 개념</h3><p class="chips">${t.rel.filter(r => byId[r]).map(r => `<button type="button" class="chip" data-read="${r}">${rich(byId[r].term, false)}</button>`).join('')}</p></section>` : ''}
       <div class="markrow" id="markbox">${markHTML(id)}</div>
       <div class="memo">
-        <label for="memo">내 메모 <small>이 기기의 브라우저에만 남습니다. ${NOTE_MAX}자까지.</small></label>
+        <label for="memo">내 메모 <small id="memohint">${memoHint()}</small></label>
         <textarea id="memo" data-memo="${id}" rows="2" maxlength="${NOTE_MAX}" placeholder="막힌 곳, 물어볼 것, 내 말로 다시 쓴 뜻">${esc(notes.get(id) || '')}</textarea>
         <span id="memomsg" role="status"></span>
       </div>

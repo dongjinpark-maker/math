@@ -58,7 +58,7 @@
     </ul>
   </main>
   <footer>
-    <p>읽은 자리와 표시는 지금 쓰는 브라우저에, 들어온 번호의 칸에 남습니다. 어디로도 보내지 않습니다.</p>
+    <p>읽은 자리와 표시는 지금 쓰는 브라우저에, 들어온 번호의 칸에 남습니다.<span id="localonly" hidden> 어디로도 보내지 않습니다.</span></p>
     <p id="othernote" role="alert" hidden>방금 연 보관 링크는 다른 번호의 것이라 쓰지 않았습니다. 아래의 「다른 번호로 들어가기」에서 그 링크와 짝이 되는 번호로 들어온 뒤 링크를 다시 열어 주세요.</p>
     <p id="syncnote" hidden>이 브라우저의 기록은 자동으로 보관됩니다.</p>
     <p id="whonote" hidden></p>
@@ -82,8 +82,10 @@
       box.appendChild(b); box.hidden = false;
     });
   }
+  if (!window.MathSync) document.getElementById('localonly').hidden = false;
   if (window.MathSync) {
     var note = function () {
+      document.getElementById('localonly').hidden = MathSync.state.key;   // 보관 링크가 있는 브라우저에서는 사실이 아니다
       document.getElementById('syncnote').hidden = !MathSync.state.on;
       document.getElementById('othernote').hidden = !MathSync.state.other;
     };
