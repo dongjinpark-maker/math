@@ -8,6 +8,7 @@
    열쇠는 다시 꺼내 읽을 수 없는 형태로 둔다(IndexedDB의 CryptoKey). 저장소(localStorage)에는 「열쇠가 있다」는 표시만 남는다.
    열쇠가 있으면 자동 보관이 기본이다. 끄는 것은 쓰는 사람이 고른 때뿐이고, 꺼도 열쇠는 남아 링크 없이 다시 켠다.
    열쇠가 든 링크로 다시 들어오면 켜진다.
+   링크의 주인(잠긴 칸에 적힌 이름)이 들어온 번호의 칸 이름과 다르면 받지 않는다. 두 사람의 기록이 섞이지 않게 하는 것이다.
 
    보관함의 주소는 바뀔 수 있다. 지금 주소는 같은 출처의 ENTRY 파일에 잠겨 올라오고, 열쇠로 자기 칸만 푼다.
    그 칸에 적힌 곳 가운데 주소가 /u/<이름>/ 으로 끝나는 것이 내 자리이고, 그 아래 box/math 가 이 사이트의 상자다.
@@ -26,7 +27,7 @@
   var SLOT = 'box/math';
   var FLAG = who ? 'math.sync.v1.' + who : '';   // 열쇠 자체가 아니라 표시다. '1' 열쇠가 있고 자동 보관을 한다, '0' 열쇠는 있지만 사람이 껐다
   var subtle = window.crypto && window.crypto.subtle;
-  var state = { key: false, on: false, ok: null, at: 0 };   // key: 열쇠가 있다. on: 자동으로 보관한다. ok: null 아직 모름, true 닿았다, false 닿지 않는다. at: 마지막으로 맞춘 때
+  var state = { key: false, on: false, ok: null, at: 0, other: false };   // key: 열쇠가 있다. on: 자동으로 보관한다. ok: null 아직 모름, true 닿았다, false 닿지 않는다. at: 마지막으로 맞춘 때. other: 다른 번호의 링크가 들어와 받지 않았다
   var watchers = [], url = '', whole = null, base = '', master = null;
 
   function keyFrom(text) {
@@ -54,15 +55,28 @@
       };
     });
   }
+  // 새 열쇠는 먼저 대기 자리에 넣고(바로 다른 쪽으로 넘어가도 잃지 않게), 주인을 확인한 뒤에 쓴다.
   async function keep(text) {
-    master = await subtle.importKey('raw', unb64(text), 'HKDF', false, ['deriveBits']);
-    url = ''; whole = null; setFlag('1');
+    var key = await subtle.importKey('raw', unb64(text), 'HKDF', false, ['deriveBits']);
+    try { await vault('readwrite', function (st) { return st.put(key, who + '.new'); }); } catch (e) {}
+    return adopt(key);
+  }
+  async function adopt(key) {
+    var mine = null;
+    try { mine = await readEntry(key); } catch (e) {}          // 닿지 않으면 주인을 아직 모른다
+    state.other = !!(mine && mine.id && mine.id !== who);
+    if (state.other || !mine && master) {                      // 남의 링크거나, 모르는데 쓰던 열쇠가 있다: 쓰던 것을 그대로 쓴다
+      if (state.other) { try { await vault('readwrite', function (st) { return st.delete(who + '.new'); }); } catch (e) {} }
+      return false;
+    }
+    master = key; url = ''; whole = null; setFlag('1');
     // 넣어 두지 못하는 브라우저에서도 이번에 열려 있는 동안은 쓴다
-    try { var key = master; await vault('readwrite', function (st) { return st.put(key, who); }); } catch (e) {}
+    try { await vault('readwrite', function (st) { st.delete(who + '.new'); return st.put(key, who); }); } catch (e) {}
+    return true;
   }
   async function drop() {
     master = null; url = ''; whole = null; setFlag(null);
-    try { await vault('readwrite', function (st) { return st.delete(who); }); } catch (e) {}
+    try { await vault('readwrite', function (st) { st.delete(who + '.new'); return st.delete(who); }); } catch (e) {}
   }
 
   // 열쇠가 든 링크로 들어왔으면 주소창에서 바로 지우고 넣어 둔다. 번호를 넣기 전이면 그대로 둔다(넣은 뒤 다시 열릴 때 넣는다).
@@ -77,12 +91,12 @@
     if (!who || !subtle) return;
     try {
       var old = keyFrom(flag());                       // 열쇠를 글 그대로 적어 두던 때의 것이면 옮긴다
+      var get = function (name) { return vault('readonly', function (st) { return st.get(name); }).catch(function () { return null; }); };
+      master = (await get(who)) || null;
       if (arrived || old) await keep(arrived || old);
-      else {
-        master = (await vault('readonly', function (st) { return st.get(who); })) || null;
-        if (!master) setFlag(null);
-        else if (flag() === null) setFlag('1');        // 열쇠가 있으면 자동 보관이 기본이다
-      }
+      else { var waiting = await get(who + '.new'); if (waiting) await adopt(waiting); }
+      if (!master) setFlag(null);
+      else if (flag() === null) setFlag('1');          // 열쇠가 있으면 자동 보관이 기본이다
     } catch (e) { if (!master) setFlag(null); }
     tell();
   })();
@@ -91,7 +105,7 @@
     var k = takeKey();
     if (!k || !subtle) return;
     e.stopImmediatePropagation();
-    ready.then(function () { return keep(k); }).then(function () { tell(null); }, function () {});
+    ready.then(function () { return keep(k); }).then(function (done) { tell(done ? null : undefined); }, function () {});
   });
 
   function unb64(text) {
@@ -110,7 +124,7 @@
     return new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: LABEL, info: new TextEncoder().encode(info) }, master, bits));
   }
   // 잠긴 파일 + 열쇠 → 내 칸에 적힌 것, 없으면 null
-  async function openSlot(doc) {
+  async function openSlot(doc, master) {
     if (!doc || doc.v !== 1 || !Array.isArray(doc.slots)) return null;
     var tag = await derive(master, 'slot', 128), label = b64(tag);
     var slot = doc.slots.filter(function (s) { return s && s.t === label; })[0];
@@ -121,12 +135,16 @@
     var body = new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: unb64(slot.n), additionalData: aad }, key, unb64(slot.c)));
     return JSON.parse(new TextDecoder().decode(body.slice(2, 2 + ((body[0] << 8) | body[1]))));
   }
+  async function readEntry(key) {
+    var res = await fetch(ENTRY + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('주소 파일 ' + res.status);
+    return openSlot(await res.json(), key);
+  }
   async function find() {
     await ready;
     if (!master) throw new Error('열쇠 없음');
-    var res = await fetch(ENTRY + '?t=' + Date.now(), { cache: 'no-store' });
-    if (!res.ok) throw new Error('주소 파일 ' + res.status);
-    var mine = await openSlot(await res.json());
+    var mine = await readEntry(master);
+    if (mine && mine.id && mine.id !== who) { await drop(); state.other = true; throw new Error('다른 번호의 열쇠'); }
     var hit = ((mine && mine.services) || []).filter(function (s) { return s && typeof s.url === 'string' && PLACE.test(s.url); })[0];
     if (!hit) throw new Error('자리 없음');
     return hit.url + SLOT;
@@ -159,13 +177,14 @@
     state: state,
     watch: function (f) { watchers.push(f); },
     ready: ready,                                    // 처음에 열쇠를 넣어 두는 일이 끝났을 때
-    // 열쇠를 손으로 넣는다(받은 링크 전체나 열쇠만). 넣었으면 true
+    // 열쇠를 손으로 넣는다(받은 링크 전체나 열쇠만). 넣었으면 true, 다른 번호의 링크면 state.other 가 켜진다
     connect: async function (text) {
       var k = who && subtle && keyFrom(text);
       if (!k) return false;
-      try { await keep(k); } catch (e) { return false; }
-      tell(null);
-      return true;
+      var done = false;
+      try { done = await keep(k); } catch (e) {}
+      tell(done ? null : undefined);
+      return done;
     },
     // 자동 보관을 켜고 끈다. 열쇠는 그대로 둔다
     auto: function (on) { if (state.key) { setFlag(on ? '1' : '0'); tell(); } },

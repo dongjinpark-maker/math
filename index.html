@@ -59,6 +59,7 @@
   </main>
   <footer>
     <p>읽은 자리와 표시는 지금 쓰는 브라우저에, 들어온 번호의 칸에 남습니다. 어디로도 보내지 않습니다.</p>
+    <p id="othernote" role="alert" hidden>방금 연 보관 링크는 다른 번호의 것이라 쓰지 않았습니다. 아래의 「다른 번호로 들어가기」에서 그 링크와 짝이 되는 번호로 들어온 뒤 링크를 다시 열어 주세요.</p>
     <p id="syncnote" hidden>이 브라우저의 기록은 자동으로 보관됩니다.</p>
     <p><button type="button" id="relock">다른 번호로 들어가기</button></p>
   </footer>
@@ -66,7 +67,10 @@
 <script>
   document.getElementById('relock').addEventListener('click', function () { if (window.MathGate) MathGate.lock(); });
   if (window.MathSync) {
-    var note = function () { document.getElementById('syncnote').hidden = !MathSync.state.on; };
+    var note = function () {
+      document.getElementById('syncnote').hidden = !MathSync.state.on;
+      document.getElementById('othernote').hidden = !MathSync.state.other;
+    };
     MathSync.watch(note);
     MathSync.ready.then(note);      // 열쇠를 확인하는 일이 먼저 끝났어도 놓치지 않게
   }

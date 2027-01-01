@@ -194,6 +194,7 @@
     running = (async () => { do { again = false; await syncOnce(); } while (again && SYNC.state.ok); })().finally(() => { running = null; });
     return running;
   }
+  const OTHER = '방금 연 보관 링크는 다른 번호의 것이라 쓰지 않았습니다. 「자료 목록」 아래의 「다른 번호로 들어가기」에서 그 링크와 짝이 되는 번호로 들어온 뒤 링크를 다시 열어 주세요.';
   const clock = t => { const d = new Date(t); return `${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분`; };
   const syncLine = () => !SYNC || !SYNC.state.key ? '이 기록은 이 기기의 이 브라우저에만 있습니다. 직접 내보내서 보내지 않으면 누구에게도 가지 않습니다.'
     : !SYNC.state.on ? '자동 보관이 꺼져 있습니다. 고친 기록은 이 브라우저에만 남고, 「지금 보관」을 누를 때만 보관됩니다.'
@@ -201,14 +202,14 @@
     : SYNC.state.ok ? `기록은 고칠 때마다 자동으로 보관됩니다. 보관된 기록은 이 자료의 설명을 고치는 데 쓰입니다. 마지막으로 보관한 때 ${clock(SYNC.state.at)}.`
     : '기록은 고칠 때마다 자동으로 보관됩니다. 지금 보관함과 맞추는 중입니다.';
   if (SYNC) {
-    const mode = () => (SYNC.state.key ? (SYNC.state.on ? 'on' : 'off') : 'none');
+    const mode = () => (SYNC.state.key ? (SYNC.state.on ? 'on' : 'off') : 'none') + (SYNC.state.other ? '!' : '');
     let was = mode();
     SYNC.watch(() => {
       const now = mode();
       if (now !== was) {                  // 열쇠가 생기거나 없어졌거나 자동 보관을 켜고 껐다: 단추가 달라지므로 첫 화면을 다시 그린다
         was = now;
         if (!state.cur && state.view === 'read' && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) render(false);
-        if (now === 'on') syncNow();
+        if (SYNC.state.on) syncNow();
       }
       const el = $('#syncline'); if (el) el.textContent = syncLine();
     });
@@ -369,6 +370,7 @@
       <p class="rsum">열어 본 개념 ${seen.size} / ${TERMS.length} · 다시 볼 개념 ${ms.length}개 · 메모 ${notes.size}개 · 확인 물음 ${qCount('01')} / ${QTOTAL}</p>
       ${rows.length ? `<ul class="rlist">${rows.map(t => `<li><button type="button" class="lk" data-read="${t.id}">${rich(t.term, false)}</button><span>${unitName[t.u]}${marks.has(t.id) ? ' · ★' + (marks.get(t.id) ? ' ' + reasonName[marks.get(t.id)] : ' 다시 볼 개념') : ''}${missed(t.id) ? ' · △ 확인 물음에서 처음에 틀림' : ''}</span>${notes.has(t.id) ? `<p class="rmemo">${esc(notes.get(t.id).trim())}</p>` : ''}</li>`).join('')}</ul>` : ''}
       ${blind ? `<p class="rnote">★ 없이 △만 있는 개념이 ${blind}개 있습니다. 안다고 느꼈지만 확인 물음에서 처음에 틀린 곳입니다. 먼저 다시 읽어 볼 만합니다.</p>` : ''}
+      ${SYNC && SYNC.state.other ? `<p class="rnote" id="othernote" role="alert">${OTHER}</p>` : ''}
       <p class="rnote" id="syncline" role="status">${syncLine()}</p>
       <p class="rbtn">${SYNC && SYNC.state.key ? '<button type="button" id="savenow">지금 보관</button>' : ''}<button type="button" id="exp">기록 내보내기</button><button type="button" id="imp">기록 가져오기</button>${SYNC ? `<button type="button" id="conn">${SYNC.state.on ? '자동 보관 끄기' : '자동 보관 켜기'}</button>${SYNC.state.key && !SYNC.state.on ? '<button type="button" id="delkey">보관 링크 지우기</button>' : ''}` : ''}<span id="savemsg" role="status"></span></p>
       <div id="io" hidden></div>
@@ -665,7 +667,7 @@
     }
     if (b.id === 'doconn') {
       SYNC.connect($('#iotext').value).then(ok => {
-        if (!ok) { const m = $('#iomsg'); if (m) m.textContent = '링크가 온전하지 않거나 이 브라우저에 넣어 둘 수 없습니다. 끝까지 복사했는지 확인해 주세요.'; return; }
+        if (!ok) { const m = $('#iomsg'); if (m) m.textContent = SYNC.state.other ? OTHER : '링크가 온전하지 않거나 이 브라우저에 넣어 둘 수 없습니다. 끝까지 복사했는지 확인해 주세요.'; return; }
         render(false);      // 붙여 넣는 칸에 커서가 남아 있어도 단추와 안내를 바로 고친다. 맞추기는 켜질 때 저절로 시작한다
       });
       return;

@@ -16,7 +16,8 @@
   var KEY = 'math.gate.v2';        // { id, mark }
   /* PEOPLE:BEGIN (손으로 고치지 않는다. 저장소 밖의 번호표에서 만들어 넣는다) */
   var PEOPLE = [
-    { id: 'p1', mark: '1tzl6gt5p2i' }
+    { id: 'p1', mark: '1tzl6gt5p2i' },
+    { id: 'p2', mark: 'mg3tl6g5oj' }
   ];
   /* PEOPLE:END */
   var root = document.documentElement;
