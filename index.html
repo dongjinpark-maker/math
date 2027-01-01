@@ -65,7 +65,11 @@
 </div>
 <script>
   document.getElementById('relock').addEventListener('click', function () { if (window.MathGate) MathGate.lock(); });
-  if (window.MathSync) MathSync.watch(function (st) { document.getElementById('syncnote').hidden = !st.on; });
+  if (window.MathSync) {
+    var note = function () { document.getElementById('syncnote').hidden = !MathSync.state.on; };
+    MathSync.watch(note);
+    MathSync.ready.then(note);      // 열쇠를 확인하는 일이 먼저 끝났어도 놓치지 않게
+  }
 </script>
 </body>
 </html>

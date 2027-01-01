@@ -6,13 +6,17 @@
    여섯 자리 번호는 상자를 열지 못한다. 상자는 사람마다 따로 받은 긴 열쇠(링크의 #k= 뒤 43자)로만 열린다.
    열쇠가 든 링크로 한 번 들어오면 이 브라우저에, 들어온 사람의 칸 이름 아래에 넣어 두고 주소창에서는 지운다.
    열쇠는 다시 꺼내 읽을 수 없는 형태로 둔다(IndexedDB의 CryptoKey). 저장소(localStorage)에는 「열쇠가 있다」는 표시만 남는다.
+   열쇠가 있으면 자동 보관이 기본이다. 끄는 것은 쓰는 사람이 고른 때뿐이고, 꺼도 열쇠는 남아 링크 없이 다시 켠다.
+   열쇠가 든 링크로 다시 들어오면 켜진다.
 
    보관함의 주소는 바뀔 수 있다. 지금 주소는 같은 출처의 ENTRY 파일에 잠겨 올라오고, 열쇠로 자기 칸만 푼다.
    그 칸에 적힌 곳 가운데 주소가 /u/<이름>/ 으로 끝나는 것이 내 자리이고, 그 아래 box/math 가 이 사이트의 상자다.
    잠그는 형식은 그 파일을 올리는 쪽(v1)과 같아야 한다. 형식이 바뀌면 여기서는 「닿지 않음」이 된다.
 
    상자에는 글 한 덩이가 들어간다: { v: 1, who: 칸 이름, at: 올린 때, docs: { 자료 이름: 그 자료의 기록 } }
-   자료는 MathSync.pull('자료 이름') 으로 받고 MathSync.push('자료 이름', 기록) 으로 올린다. 합치는 일은 자료가 한다. */
+   자료는 MathSync.pull('자료 이름') 으로 받고 MathSync.push('자료 이름', 기록) 으로 올린다. 합치는 일은 자료가 한다.
+   올릴 때는 마지막으로 받은 글의 지문(base)을 붙인다. 그사이 다른 기기가 고쳤으면 상자가 받지 않고(409) push 가 'stale' 을 돌려준다.
+   그러면 자료는 다시 받아 합친 뒤 올린다. 그래서 늘 pull 한 다음 push 한다. */
 (function () {
   'use strict';
   var gate = window.MathGate, who = gate && gate.id ? gate.id : '';
@@ -20,19 +24,20 @@
   var LABEL = new TextEncoder().encode('alfred-entry/v1');
   var PLACE = /^(https:\/\/[^\s"'<>\/]+|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)\/u\/[A-Za-z0-9_-]{24,64}\/$/;
   var SLOT = 'box/math';
-  var FLAG = who ? 'math.sync.v1.' + who : '';   // 「열쇠가 있다」는 표시(열쇠 자체가 아니다)
+  var FLAG = who ? 'math.sync.v1.' + who : '';   // 열쇠 자체가 아니라 표시다. '1' 열쇠가 있고 자동 보관을 한다, '0' 열쇠는 있지만 사람이 껐다
   var subtle = window.crypto && window.crypto.subtle;
-  var state = { on: false, ok: null, at: 0 };   // on: 열쇠가 있다. ok: null 아직 모름, true 닿았다, false 닿지 않는다. at: 마지막으로 맞춘 때
-  var watchers = [], url = '', whole = null, master = null;
+  var state = { key: false, on: false, ok: null, at: 0 };   // key: 열쇠가 있다. on: 자동으로 보관한다. ok: null 아직 모름, true 닿았다, false 닿지 않는다. at: 마지막으로 맞춘 때
+  var watchers = [], url = '', whole = null, base = '', master = null;
 
   function keyFrom(text) {
     var t = String(text || '').trim(), m = /(?:^|[#&?])k=([A-Za-z0-9_-]+)$/.exec(t), k = m ? m[1] : t;
     return /^[A-Za-z0-9_-]{43}$/.test(k) ? k : null;
   }
   function flag() { try { return localStorage.getItem(FLAG); } catch (e) { return null; } }
-  function setFlag(on) { try { on ? localStorage.setItem(FLAG, '1') : localStorage.removeItem(FLAG); } catch (e) {} }
+  function setFlag(v) { try { v === null ? localStorage.removeItem(FLAG) : localStorage.setItem(FLAG, v); } catch (e) {} }
   function tell(ok) {
-    state.on = !!(who && subtle && flag());
+    state.key = !!(who && subtle && (master || flag()));
+    state.on = state.key && flag() !== '0';
     if (ok !== undefined) { state.ok = ok; if (ok) state.at = Date.now(); }
     watchers.forEach(function (f) { try { f(state); } catch (e) {} });
   }
@@ -50,31 +55,44 @@
     });
   }
   async function keep(text) {
-    var key = await subtle.importKey('raw', unb64(text), 'HKDF', false, ['deriveBits']);
-    await vault('readwrite', function (st) { return st.put(key, who); });
-    master = key; url = ''; whole = null; setFlag(true);
+    master = await subtle.importKey('raw', unb64(text), 'HKDF', false, ['deriveBits']);
+    url = ''; whole = null; setFlag('1');
+    // 넣어 두지 못하는 브라우저에서도 이번에 열려 있는 동안은 쓴다
+    try { var key = master; await vault('readwrite', function (st) { return st.put(key, who); }); } catch (e) {}
   }
   async function drop() {
-    master = null; url = ''; whole = null; setFlag(false);
+    master = null; url = ''; whole = null; setFlag(null);
     try { await vault('readwrite', function (st) { return st.delete(who); }); } catch (e) {}
   }
 
   // 열쇠가 든 링크로 들어왔으면 주소창에서 바로 지우고 넣어 둔다. 번호를 넣기 전이면 그대로 둔다(넣은 뒤 다시 열릴 때 넣는다).
-  var arrived = null;
-  if (who && /^#k=/.test(location.hash)) {
-    arrived = keyFrom(location.hash);
+  function takeKey() {
+    if (!who || !/^#k=/.test(location.hash)) return null;
+    var k = keyFrom(location.hash);
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    return k;
   }
+  var arrived = takeKey();
   var ready = (async function () {
     if (!who || !subtle) return;
     try {
       var old = keyFrom(flag());                       // 열쇠를 글 그대로 적어 두던 때의 것이면 옮긴다
-      if (arrived) await keep(arrived);
-      else if (old) await keep(old);
-      else if (flag()) { master = (await vault('readonly', function (st) { return st.get(who); })) || null; if (!master) setFlag(false); }
-    } catch (e) { if (keyFrom(flag())) setFlag(false); }
+      if (arrived || old) await keep(arrived || old);
+      else {
+        master = (await vault('readonly', function (st) { return st.get(who); })) || null;
+        if (!master) setFlag(null);
+        else if (flag() === null) setFlag('1');        // 열쇠가 있으면 자동 보관이 기본이다
+      }
+    } catch (e) { if (!master) setFlag(null); }
     tell();
   })();
+  // 이미 열려 있는 탭의 주소창에 링크를 넣으면 # 뒤만 바뀌고 페이지는 다시 돌지 않는다. 그때도 받는다.
+  window.addEventListener('hashchange', function (e) {
+    var k = takeKey();
+    if (!k || !subtle) return;
+    e.stopImmediatePropagation();
+    ready.then(function () { return keep(k); }).then(function () { tell(null); }, function () {});
+  });
 
   function unb64(text) {
     var s = String(text).replace(/-/g, '+').replace(/_/g, '/');
@@ -123,11 +141,15 @@
       return await work(url);
     }
   }
+  async function sha(bytes) {
+    return Array.from(new Uint8Array(await subtle.digest('SHA-256', bytes))).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
   async function getWhole() {
     return reach(async function (u) {
       var res = await fetch(u, { cache: 'no-store' });
       if (!res.ok) throw new Error('받기 ' + res.status);
-      var text = await res.text(), doc = null;
+      var bytes = await res.arrayBuffer(), text = new TextDecoder().decode(bytes), doc = null;
+      base = await sha(bytes);
       try { doc = text.trim() ? JSON.parse(text) : null; } catch (e) { doc = null; }
       return doc && typeof doc === 'object' && doc.docs && typeof doc.docs === 'object' ? doc : { v: 1, docs: {} };
     });
@@ -145,27 +167,34 @@
       tell(null);
       return true;
     },
-    forget: function () { var done = drop(); tell(null); return done; },   // 화면은 바로 바뀌고, 넣어 둔 열쇠는 이어서 지운다
+    // 자동 보관을 켜고 끈다. 열쇠는 그대로 둔다
+    auto: function (on) { if (state.key) { setFlag(on ? '1' : '0'); tell(); } },
+    forget: function () { var done = drop(); tell(null); return done; },   // 열쇠까지 지운다. 화면은 바로 바뀌고, 넣어 둔 열쇠는 이어서 지운다
     // 상자에서 이 자료의 기록을 받는다. 없거나 닿지 않으면 null
     pull: async function (name) {
-      if (!state.on) return null;
+      if (!state.key) return null;
       try { whole = await getWhole(); tell(true); return whole.docs[name] || null; }
       catch (e) { tell(false); return null; }
     },
-    // 이 자료의 기록을 상자에 올린다. 올렸으면 true
+    // 이 자료의 기록을 상자에 올린다. 먼저 pull 로 받아 합친 것이어야 한다. 'ok', 'stale'(그사이 바뀌었다), 'fail'
     push: async function (name, record, leaving) {
-      if (!state.on) return false;
+      if (!state.key || !whole) return 'fail';
       try {
-        if (!whole) whole = await getWhole();
-        whole.v = 1; whole.who = who; whole.at = Date.now(); whole.docs[name] = record;
-        var body = JSON.stringify(whole);
-        await reach(async function (u) {
+        var next = { v: 1, who: who, at: Date.now(), docs: Object.assign({}, whole.docs) };
+        next.docs[name] = record;
+        var body = JSON.stringify(next), code = 0;
+        var send = async function (u) {
           // 글 그대로(text/plain) 보낸다. 미리 묻는 요청 없이 한 번에 간다.
-          var res = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: body, keepalive: !!leaving && body.length < 20000 });
-          if (!res.ok) throw new Error('올리기 ' + res.status);
-        });
-        tell(true); return true;
-      } catch (e) { tell(false); return false; }
+          var res = await fetch(u + '?base=' + base, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: body, keepalive: !!leaving && body.length < 20000 });
+          code = res.status;
+          if (!res.ok && code !== 409) throw new Error('올리기 ' + code);
+        };
+        if (leaving) await send(url);                  // 떠나는 길이라 주소를 다시 찾을 틈이 없다
+        else await reach(send);
+        if (code === 409) { whole = null; return 'stale'; }
+        whole = next; base = await sha(new TextEncoder().encode(body));
+        tell(true); return 'ok';
+      } catch (e) { tell(false); return 'fail'; }
     }
   };
   tell();
