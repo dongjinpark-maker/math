@@ -33,6 +33,10 @@
   .item p { margin: 6px 0 0; }
   .item .meta { color: var(--muted); font-size: .9rem; }
   footer { margin-top: 28px; color: var(--muted); font-size: .9rem; }
+  footer p { margin: 0 0 6px; }
+  footer button { font: inherit; color: var(--muted); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+  footer button:hover { color: var(--accent); }
+  footer button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -53,8 +57,12 @@
     </ul>
   </main>
   <footer>
-    <p>읽은 자리와 표시는 지금 쓰는 브라우저에만 남습니다. 어디로도 보내지 않습니다.</p>
+    <p>읽은 자리와 표시는 지금 쓰는 브라우저에, 들어온 번호의 칸에 남습니다. 어디로도 보내지 않습니다.</p>
+    <p><button type="button" id="relock">다른 번호로 들어가기</button></p>
   </footer>
 </div>
+<script>
+  document.getElementById('relock').addEventListener('click', function () { if (window.MathGate) MathGate.lock(); });
+</script>
 </body>
 </html>

@@ -1,6 +1,11 @@
 /* 화면. 자료는 terms.js와 explain.js(MW), 그림은 figs.js(FIG)에 있다.
    먼저 개념을 하나씩 읽고(개념 읽기), 그다음 문제에서 그 말을 다시 만난다(문제에서 보기). */
 (function () {
+  // 번호 확인(../assets/gate.js)이 있는 곳에서는 들어온 사람의 칸 이름으로 기록을 나눈다.
+  // 번호를 넣기 전에는 아무것도 하지 않는다. 넣으면 페이지가 다시 열린다. 번호 확인이 없는 곳에서는 칸을 나누지 않는다.
+  const GATE = window.MathGate || null;
+  if (GATE && !GATE.id) return;
+  const WHO = GATE ? GATE.id : '';
   const { UNITS, TERMS, PROBLEMS } = window.MW;
   const MORE = window.MW.MORE || {};
   const QUIZ = window.MW.QUIZ || {};
@@ -65,10 +70,23 @@
   }
 
   /* ── 이 기기의 브라우저에만 남는 것: 다시 볼 개념, 열어 본 개념, 마지막으로 읽던 곳 ── */
+  // 저장 이름은 'mathwords.marks.v2' 꼴로 쓰고, 칸이 있으면 'mathwords.<칸 이름>.marks.v2'로 남긴다.
+  const slot = k => WHO ? k.replace(/^mathwords\./, 'mathwords.' + WHO + '.') : k;
   const store = {
-    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장소가 없어도 돈다 */ } }
+    get(k, d) { try { const v = localStorage.getItem(slot(k)); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(slot(k), JSON.stringify(v)); } catch (e) { /* 저장소가 없어도 돈다 */ } }
   };
+  // 칸을 나누기 전에 이 주소에 남은 기록은 그때 하나뿐이던 번호의 것이다. 그 사람의 칸이 비어 있는 이름만 한 번 옮긴다.
+  if (WHO && GATE.legacyOwner === WHO) {
+    try {
+      for (const name of ['marks.v2', 'marks.v1', 'notes.v1', 'seen.v1', 'last.v1', 'quiz.v1']) {
+        const from = 'mathwords.' + name, old = localStorage.getItem(from);
+        if (old === null) continue;
+        if (localStorage.getItem(slot(from)) === null) localStorage.setItem(slot(from), old);
+        localStorage.removeItem(from);
+      }
+    } catch (e) { /* 저장소가 없어도 돈다 */ }
+  }
   // 다시 볼 개념: 낱말 id → 걸리는 까닭(고르지 않았으면 빈 글)
   const REASONS = [['mean', '뜻이 안 잡힌다'], ['fig', '그림이 이해 안 된다'], ['ex', '숫자 보기에서 막혔다'], ['prob', '문제에 나오면 못 알아보겠다'], ['again', '한 번 더 보고 싶다']];
   const reasonName = Object.fromEntries(REASONS);
@@ -205,7 +223,7 @@
     UNITS.forEach(u => lines.push(`· ${u.name} ${unitTerms[u.id].filter(t => seen.has(t.id)).length} / ${unitTerms[u.id].length}`));
     if (last) lines.push('', `마지막으로 읽던 곳: ${plainName(byId[last].term)} (${unitName[byId[last].u]})`);
     lines.push('', '가져오기 코드(다른 기기로 옮길 때 쓴다. 지우지 않는다):',
-      CODE + encode({ v: 1, d: day, m: Object.fromEntries(marks), n: Object.fromEntries(ns.map(t => [t.id, notes.get(t.id).trim()])), s: ORDER.filter(t => seen.has(t.id)).map(t => t.id), l: last, q: quizOut() }));
+      CODE + encode({ v: 1, d: day, m: Object.fromEntries(marks), n: Object.fromEntries(ns.map(t => [t.id, notes.get(t.id).trim()])), s: ORDER.filter(t => seen.has(t.id)).map(t => t.id), l: last, q: quizOut(), ...(WHO ? { w: WHO } : {}) }));
     return lines.join('\n');
   }
   // 지금 기록에 더한다. 지우는 것은 없다.

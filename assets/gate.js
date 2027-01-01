@@ -2,16 +2,23 @@
    처음 한 번만 묻고, 맞으면 이 브라우저에 적어 두어 다음부터는 묻지 않는다.
    상징으로 두는 문이다. 페이지와 이 파일은 모두 공개되어 있고, 번호가 내용을 지켜 주지는 않는다.
 
+   번호는 사람을 가리는 데 쓴다. 사람마다 바뀌지 않는 칸 이름(id)이 있고, 번호는 그 칸을 여는 것일 뿐이다.
+   기록은 칸 이름 아래에 남으므로 번호를 바꿔도 기록은 그대로다. 번호가 바뀌면 그 사람에게 한 번 다시 묻는다.
+   아래 PEOPLE에는 칸 이름과 번호의 지문만 적는다. 누구의 칸인지와 번호 자체는 이 저장소에 두지 않는다.
+
    쓰는 법: 페이지의 <head>에서 다른 스크립트보다 먼저 부른다.
      <script src="../assets/gate.js"></script>
-   이 파일을 읽지 못한 곳(폴더 하나만 떼어 다른 데서 열 때)에서는 묻지 않고 그대로 열린다.
-   번호를 바꾸려면 아래 MARK를 새 번호의 지문으로 바꾼다. 지문은 브라우저 콘솔에서
-     MathGate.mark('새번호')
-   로 얻는다. MARK가 바뀌면 모두에게 한 번씩 다시 묻는다. */
+   그 뒤의 스크립트는 MathGate.id(들어온 사람의 칸 이름, 아직 번호를 넣지 않았으면 빈 글)를 읽는다.
+   번호를 넣으면 페이지를 다시 열어 주므로, id가 빈 글일 때는 기록을 읽거나 쓰지 않으면 된다.
+   이 파일을 읽지 못한 곳(폴더 하나만 떼어 다른 데서 열 때)에서는 묻지 않고 그대로 열린다. */
 (function () {
   'use strict';
-  var KEY = 'math.gate.v1';
-  var MARK = '1tzl6gt5p2i';
+  var KEY = 'math.gate.v2';        // { id, mark }
+  /* PEOPLE:BEGIN (손으로 고치지 않는다. 저장소 밖의 번호표에서 만들어 넣는다) */
+  var PEOPLE = [
+    { id: 'p1', mark: '1tzl6gt5p2i' }
+  ];
+  /* PEOPLE:END */
   var root = document.documentElement;
   root.setAttribute('data-site', '1');   // 자료 목록으로 돌아가는 링크를 보이게 하는 표시
 
@@ -27,14 +34,39 @@
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   }
-  function read() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
-  function write(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* 저장이 막힌 브라우저에서는 열 때마다 묻는다 */ } }
+  function byMark(m) { for (var i = 0; i < PEOPLE.length; i++) if (PEOPLE[i].mark === m) return PEOPLE[i]; return null; }
+  function stores() { var a = []; try { a.push(localStorage); } catch (e) {} try { a.push(sessionStorage); } catch (e) {} return a; }
+  function read() {
+    var ss = stores(), i, o, p;
+    for (i = 0; i < ss.length; i++) {
+      try {
+        o = JSON.parse(ss[i].getItem(KEY) || 'null');
+        p = o && byMark(o.mark);
+        if (p && p.id === o.id) return p.id;   // 번호가 바뀌었으면 지문이 달라져 여기서 걸리고, 다시 묻는다
+      } catch (e) {}
+    }
+    try {   // 칸을 나누기 전(v1)에 들어온 브라우저: 그때 넣은 번호의 주인으로 잇는다
+      p = byMark(localStorage.getItem('math.gate.v1'));
+      if (p && write(p)) { localStorage.removeItem('math.gate.v1'); return p.id; }
+    } catch (e) {}
+    return '';
+  }
+  function write(p) {
+    var v = JSON.stringify({ id: p.id, mark: p.mark }), ss = stores();
+    for (var i = 0; i < ss.length; i++) {
+      try { ss[i].setItem(KEY, v); if (ss[i].getItem(KEY) === v) return true; } catch (e) {}
+    }
+    return false;
+  }
 
-  window.MathGate = {
+  var gate = window.MathGate = {
+    id: '',
+    legacyOwner: 'p1',   // 칸을 나누기 전에 이 주소에 남은 기록의 주인(그때는 번호가 하나였다)
     mark: mark,
-    lock: function () { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
+    lock: function () { stores().forEach(function (st) { try { st.removeItem(KEY); } catch (e) {} }); location.reload(); }
   };
-  if (read() === MARK) return;
+  gate.id = read();
+  if (gate.id) return;
 
   root.classList.add('gate-wait');
   var css = document.createElement('style');
@@ -76,10 +108,10 @@
       e.preventDefault();
       var v = input.value.replace(/\s+/g, '');
       if (!v) { input.focus(); return; }
-      if (mark(v) === MARK) {
-        write(MARK);
-        root.classList.remove('gate-wait');
-        box.remove();
+      var p = byMark(mark(v));
+      if (p) {
+        if (write(p)) location.reload();   // 들어온 사람의 기록 칸으로 페이지를 다시 연다
+        else msg.textContent = '이 브라우저는 저장이 막혀 있어 들어갈 수 없습니다. 보통 창에서 다시 열어 주세요.';
         return;
       }
       msg.textContent = '번호가 맞지 않습니다. 다시 적어 보세요.';

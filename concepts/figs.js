@@ -583,7 +583,7 @@
     }
   };
 
-  /* ── 2027-01-01: 학생이 「다시 볼 개념」으로 표시한 것 가운데 그림이 없던 개념의 그림 ── */
+  /* ── 나중에 더한 그림 ── */
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
   const piOver = (n, d) => { const g = gcd(n, d); n /= g; d /= g; return (n === 1 ? '' : n) + 'π' + (d === 1 ? '' : '/' + d); };
   const n3f = v => (Math.round(v * 1000) / 1000).toString().replace('-', '−');
