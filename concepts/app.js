@@ -265,7 +265,7 @@
     const res = pick === undefined
       ? (was === '-' ? '' : `<p class="qr was">지난번에는 처음에 ${was === '1' ? '맞혔습니다' : '틀렸습니다'}. 다시 골라 볼 수 있습니다.</p>`)
       : `<p class="qr ${pick === 0 ? 'ok' : 'no'}" role="status"><strong>${pick === 0 ? '맞습니다.' : '다시 봅시다.'}</strong> ${pick === 0 ? '' : `정답은 「${rich(it.c[0], false)}」. `}${rich(it.why, false)}</p>`;
-    return `<div class="qa" data-qa="${key}"><p class="qt">${rich(it.q, false)}</p><div class="chips">${opts}</div>${res}</div>`;
+    return `<div class="qa" data-qa="${key}"><p class="qt">${rich(it.q, false)}</p>${it.fig ? figureHTML(it.fig, false) : ''}<div class="chips">${opts}</div>${res}</div>`;
   }
   function quizHTML(id) {
     if (!quizLen(id)) return '';

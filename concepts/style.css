@@ -177,6 +177,7 @@ html[data-site] .uplink { display: inline-block; }
 .quiz .qnote { color: var(--muted); font-size: .9rem; margin: 0 0 6px; }
 .qa { padding: 10px 0; border-top: 1px solid var(--line); }
 .qa .qt { margin: 0 0 8px; font-weight: 600; }
+.qa .figbox { margin: 0 0 10px; max-width: 320px; }
 .qopt { padding: 6px 14px; text-align: left; border-radius: 12px; }
 .qopt.ok { border-color: #2a8f5b; box-shadow: inset 0 0 0 1px #2a8f5b; }
 .qopt.no { border-color: var(--warn); color: var(--warn); }
