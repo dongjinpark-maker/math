@@ -1,0 +1,4 @@
+# 이 저장소에는 페이지 파일만 둔다
+*.log
+.DS_Store
+Thumbs.db

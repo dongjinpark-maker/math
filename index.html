@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>수학 공부 자료</title>
+<script src="assets/gate.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f3f5f2; --surface: #ffffff; --ink: #1b2431; --muted: #5a6677; --line: #d5dbe1; --accent: #0b5cad;
+    --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    --font-display: "Noto Serif KR", "Nanum Myeongjo", "Batang", serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; --paper: #12161c; --surface: #1a2029; --ink: #e6eaf0; --muted: #9ba7b6; --line: #2d3743; --accent: #84b9f6; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px 80px; }
+  header { padding: 40px 0 20px; }
+  h1 { margin: 0; font-family: var(--font-display); font-size: 1.8rem; line-height: 1.3; text-wrap: balance; }
+  header p { margin: 8px 0 0; color: var(--muted); }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  .item { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; color: inherit; text-decoration: none; }
+  .item:hover { border-color: var(--accent); }
+  .item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .item h2 { margin: 0; font-size: 1.2rem; line-height: 1.4; color: var(--accent); }
+  .item p { margin: 6px 0 0; }
+  .item .meta { color: var(--muted); font-size: .9rem; }
+  footer { margin-top: 28px; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>수학 공부 자료</h1>
+    <p>수능 수학을 뜻부터 다시 잡는 자료를 여기에 하나씩 모읍니다.</p>
+  </header>
+  <main>
+    <ul>
+      <li>
+        <a class="item" href="concepts/">
+          <h2>뜻부터 읽는 수학 개념</h2>
+          <p>바탕 개념을 하나씩, 뜻과 그림과 숫자로 풀어 읽습니다. 공식을 외우기 전에 왜 그런지부터 봅니다.</p>
+          <p class="meta">개념 127개 · 그림 56종 · 확인 물음 245개 · 예제 30개</p>
+        </a>
+      </li>
+    </ul>
+  </main>
+  <footer>
+    <p>읽은 자리와 표시는 지금 쓰는 브라우저에만 남습니다. 어디로도 보내지 않습니다.</p>
+  </footer>
+</div>
+</body>
+</html>
