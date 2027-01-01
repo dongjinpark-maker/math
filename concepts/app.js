@@ -127,7 +127,7 @@
   let last = store.get('mathwords.last.v1', null);
   if (!byId[last]) last = null;
 
-  /* ── 집 PC의 기록 상자와 맞추기(../assets/sync.js). 열쇠를 받은 브라우저에서만 돈다 ──
+  /* ── 보관함과 맞추기(../assets/sync.js). 열쇠를 받은 브라우저에서만 돈다. 고칠 때마다 자동으로 보관하고, 「지금 보관」을 누르면 바로 맞춘다 ──
      개념마다 표시·메모·확인 물음을 마지막으로 고친 때를 적어 두고, 두 쪽이 다르면 나중에 고친 쪽을 따른다.
      때가 같으면(때를 적기 전의 기록) 없는 것만 채운다. 열어 본 개념은 합치고, 처음 고른 결과는 지우지 않는다. */
   const SYNC = WHO && window.MathSync ? window.MathSync : null;
@@ -186,11 +186,11 @@
   }
   const clock = t => { const d = new Date(t); return `${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분`; };
   const syncLine = () => !SYNC || !SYNC.state.on ? '이 기록은 이 기기의 이 브라우저에만 있습니다. 직접 내보내서 보내지 않으면 누구에게도 가지 않습니다.'
-    : SYNC.state.ok === false ? '이 기록은 이 브라우저와 집 PC에 보관됩니다. 지금은 집 PC에 닿지 않아 이 브라우저에만 적어 두었습니다. 닿으면 이어서 맞춥니다.'
-    : SYNC.state.ok ? `이 기록은 이 브라우저와 집 PC에 보관됩니다. 집 PC에 보관된 기록은 설명을 고치는 데 쓰입니다. 마지막으로 맞춘 때 ${clock(SYNC.state.at)}.`
-    : '이 기록은 이 브라우저와 집 PC에 보관됩니다. 집 PC와 맞추는 중입니다.';
+    : SYNC.state.ok === false ? '기록은 이 브라우저에 적어 두었습니다. 지금은 보관함에 닿지 않습니다. 닿으면 자동으로 보관합니다.'
+    : SYNC.state.ok ? `기록은 고칠 때마다 자동으로 보관됩니다. 보관된 기록은 이 자료의 설명을 고치는 데 쓰입니다. 마지막으로 보관한 때 ${clock(SYNC.state.at)}.`
+    : '기록은 고칠 때마다 자동으로 보관됩니다. 지금 보관함과 맞추는 중입니다.';
   if (SYNC) {
-    SYNC.watch(() => { const el = $('#syncline'); if (el) el.textContent = syncLine(); const c = $('#conn'); if (c) c.textContent = SYNC.state.on ? '이 기기에서 잇기 끊기' : '집 PC와 잇기'; });
+    SYNC.watch(() => { const el = $('#syncline'); if (el) el.textContent = syncLine(); });
     const leave = () => { if (pushTimer) pushNow(true); };
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
@@ -344,7 +344,7 @@
       ${rows.length ? `<ul class="rlist">${rows.map(t => `<li><button type="button" class="lk" data-read="${t.id}">${rich(t.term, false)}</button><span>${unitName[t.u]}${marks.has(t.id) ? ' · ★' + (marks.get(t.id) ? ' ' + reasonName[marks.get(t.id)] : ' 다시 볼 개념') : ''}${missed(t.id) ? ' · △ 확인 물음에서 처음에 틀림' : ''}</span>${notes.has(t.id) ? `<p class="rmemo">${esc(notes.get(t.id).trim())}</p>` : ''}</li>`).join('')}</ul>` : ''}
       ${blind ? `<p class="rnote">★ 없이 △만 있는 개념이 ${blind}개 있습니다. 안다고 느꼈지만 확인 물음에서 처음에 틀린 곳입니다. 먼저 다시 읽어 볼 만합니다.</p>` : ''}
       <p class="rnote" id="syncline" role="status">${syncLine()}</p>
-      <p class="rbtn"><button type="button" id="exp">기록 내보내기</button><button type="button" id="imp">기록 가져오기</button>${SYNC ? `<button type="button" id="conn">${SYNC.state.on ? '이 기기에서 잇기 끊기' : '집 PC와 잇기'}</button>` : ''}</p>
+      <p class="rbtn">${SYNC && SYNC.state.on ? '<button type="button" id="savenow">지금 보관</button>' : ''}<button type="button" id="exp">기록 내보내기</button><button type="button" id="imp">기록 가져오기</button>${SYNC ? `<button type="button" id="conn">${SYNC.state.on ? '이 기기에서 보관 끊기' : '보관함 잇기'}</button>` : ''}<span id="savemsg" role="status"></span></p>
       <div id="io" hidden></div>
     </div>`;
   }
@@ -616,10 +616,10 @@
       return;
     }
     if (b.id === 'conn') {
-      if (SYNC.state.on) { SYNC.forget(); return; }
+      if (SYNC.state.on) { clearTimeout(pushTimer); pushTimer = null; SYNC.forget(); return render(false); }
       const io = $('#io');
       io.hidden = false;
-      io.innerHTML = `<label for="iotext">받은 링크를 통째로 붙여 넣으세요. 이 브라우저의 기록이 집 PC에 보관되고, 다른 기기의 기록과 이어집니다.</label>
+      io.innerHTML = `<label for="iotext">받은 링크를 통째로 붙여 넣으세요. 이 브라우저의 기록이 자동으로 보관되고, 다른 기기의 기록과 이어집니다.</label>
       <textarea id="iotext" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       <p class="rbtn"><button type="button" id="doconn">잇기</button><span id="iomsg" role="status"></span></p>`;
       $('#iotext').focus();
@@ -627,8 +627,13 @@
     }
     if (b.id === 'doconn') {
       if (!SYNC.connect($('#iotext').value)) { $('#iomsg').textContent = '링크가 온전하지 않습니다. 끝까지 복사했는지 확인해 주세요.'; return; }
-      $('#io').hidden = true;
+      render(false);
       syncNow();
+      return;
+    }
+    if (b.id === 'savenow') {
+      $('#savemsg').textContent = '보관하는 중입니다.';
+      syncNow().then(() => { const el = $('#savemsg'); if (el) el.textContent = SYNC.state.ok ? '보관했습니다.' : '지금은 보관함에 닿지 않습니다. 기록은 이 브라우저에 남아 있고, 닿으면 자동으로 보관합니다.'; });
       return;
     }
     if (b.id === 'exp') return showExport();
