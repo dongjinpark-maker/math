@@ -9,6 +9,7 @@
   const { UNITS, TERMS, PROBLEMS } = window.MW;
   const MORE = window.MW.MORE || {};
   const QUIZ = window.MW.QUIZ || {};
+  const STEPS = window.MW.STEPS || {}, STAGE = window.MW.STAGE || [];
   const FIG = window.FIG;
   const byId = Object.fromEntries(TERMS.map(t => [t.id, t]));
   const unitName = Object.fromEntries(UNITS.map(u => [u.id, u.name]));
@@ -287,6 +288,22 @@
     renderToc();
   }
 
+  /* ── 다음 단계: 풀이로 옮기기(steps.js) ── */
+  // 첫 예제는 펼쳐 두고, 둘째부터는 단계마다 눌러서 연다. 연 것은 화면을 다시 그려도 열어 두고, 다른 개념으로 가면 잊는다.
+  const opened = new Set();
+  function stepsHTML(id) {
+    if (!STEPS[id]) return '';
+    return `<section class="sec next"><p class="stage">다음 단계</p><h3>풀이로 옮기기</h3>
+      <p class="qnote">확인 물음까지는 뜻을 보는 단계였습니다. 여기서는 그 뜻이 문제 풀이의 첫 줄로 바뀌는 모습을 따라갑니다. 뜻이 아직 흐리면 위를 다시 읽고 와도 됩니다.</p>
+      ${STEPS[id].map((x, n) => `<div class="walk"><h4>${n ? '먼저 써 보기' : '따라가기'}</h4>
+        ${n ? '<p class="qnote">종이에 먼저 써 봅니다. 답만 적지 말고 답이 나오기 전에 쓴 식도 남겨 둡니다. 한 단계씩 눌러 견주어 보고, 막히면 그 단계만 열어 봅니다.</p>' : ''}
+        <p class="qt">${rich(x.text, false)}</p>${x.fig ? figureHTML(x.fig, false) : ''}
+        <ol>${x.steps.map(([txt, fig, name, ask], k) => {
+          const head = `<strong>${name || STAGE[k][0]}</strong> <span>${ask || STAGE[k][1]}</span>`, body = `<p>${rich(txt, false)}</p>${fig ? figureHTML(fig, true) : ''}`, key = id + ':' + n + ':' + k;
+          return `<li>${n ? `<details data-step="${key}"${opened.has(key) ? ' open' : ''}><summary>${head}</summary>${body}</details>` : `<p class="sh">${head}</p>${body}`}</li>`;
+        }).join('')}</ol></div>`).join('')}</section>`;
+  }
+
   /* ── 다시 볼 개념 표시와, 어디가 걸리는지 고르기 ── */
   function markHTML(id) {
     const on = marks.has(id), r = marks.get(id), t = byId[id];
@@ -438,6 +455,7 @@
         ${probs.length ? `<p class="chips">${probs.map(n => `<button type="button" class="chip line" data-goto="${n + 1}">예제 ${n + 1}</button>`).join('')}</p>` : ''}
       </section>
       ${quizHTML(id)}
+      ${stepsHTML(id)}
       ${t.rel.length ? `<section class="sec"><h3>이어진 개념</h3><p class="chips">${t.rel.filter(r => byId[r]).map(r => `<button type="button" class="chip" data-read="${r}">${rich(byId[r].term, false)}</button>`).join('')}</p></section>` : ''}
       <div class="markrow" id="markbox">${markHTML(id)}</div>
       <div class="memo">
@@ -451,7 +469,7 @@
 
   /* ── 개념 읽기: 첫 화면 ── */
   function homeHTML() {
-    const start = last || ORDER[0].id;
+    const start = last || ORDER[0].id, withSteps = ORDER.filter(t => STEPS[t.id]);
     const cards = UNITS.map(u => {
       const list = unitTerms[u.id], n = list.filter(t => seen.has(t.id)).length;
       const to = (list.find(t => !seen.has(t.id)) || list[0]).id;
@@ -467,9 +485,11 @@
           <li>그림에 손잡이가 있으면 직접 움직여 봅니다. 무엇이 바뀌고 무엇이 그대로인지 봅니다.</li>
           <li>「숫자로 보기」는 눈으로만 읽지 말고 종이에 따라 써 봅니다.</li>
           <li>다 읽으면 아래쪽의 「확인 물음」을 골라 봅니다. 점수는 없고, 뜻을 잡았는지 스스로 보는 것입니다.</li>
+          ${withSteps.length ? '<li>「다음 단계: 풀이로 옮기기」가 붙은 개념은, 뜻을 잡은 다음에 예제를 한 단계씩 따라갑니다.</li>' : ''}
           <li>막히면 ☆로 표시해 두고 넘어갑니다. 뒤의 개념을 읽고 돌아오면 풀리는 때가 많습니다.</li>
         </ol>
         <p><button type="button" class="go" data-read="${start}">${last ? `이어 읽기: ${rich(byId[start].term, false)}` : '처음부터 읽기'}</button></p>
+        ${withSteps.length ? `<p class="nexts"><span>다음 단계가 있는 개념</span> ${withSteps.map(t => `<button type="button" class="chip" data-read="${t.id}">${rich(t.term, false)}</button>`).join('')}</p>` : ''}
       </div>
       ${recordHTML()}
       <h2 class="uh">단원 ${UNITS.length}개, 개념 ${TERMS.length}개</h2>
@@ -487,7 +507,7 @@
       const open = filtered || state.open.has(u.id);
       return `<details data-u="${u.id}"${open ? ' open' : ''}><summary><span>${u.name}</span><small>${rows.length}</small></summary><ul>${rows.map(t =>
         `<li><button type="button" class="trow${state.cur === t.id ? ' cur' : ''}" data-read="${t.id}"${state.cur === t.id ? ' aria-current="page"' : ''}>
-          <span>${marks.has(t.id) ? '<span class="star" aria-label="다시 볼 개념">★</span>' : ''}${rich(t.term, false)}</span>${missed(t.id) ? '<span class="ck" aria-label="확인 물음에서 처음에 틀림">△</span>' : ''}${notes.has(t.id) ? '<span class="ck" aria-label="메모 있음">✎</span>' : ''}${seen.has(t.id) ? '<span class="ck" aria-label="열어 봄">✓</span>' : ''}</button></li>`).join('')}</ul></details>`;
+          <span>${marks.has(t.id) ? '<span class="star" aria-label="다시 볼 개념">★</span>' : ''}${rich(t.term, false)}</span>${STEPS[t.id] ? '<span class="ck nx">다음 단계</span>' : ''}${missed(t.id) ? '<span class="ck" aria-label="확인 물음에서 처음에 틀림">△</span>' : ''}${notes.has(t.id) ? '<span class="ck" aria-label="메모 있음">✎</span>' : ''}${seen.has(t.id) ? '<span class="ck" aria-label="열어 봄">✓</span>' : ''}</button></li>`).join('')}</ul></details>`;
     }).join('');
     return `<button type="button" class="trow homerow${state.cur ? '' : ' cur'}" data-home="1">읽는 법과 단원 한눈에</button>` +
       (groups || `<p class="empty">${state.onlyMarked && !q ? '표시한 개념이 없습니다. 「다시 볼 개념으로 표시」를 누른 개념과, 확인 물음에서 처음에 틀린 개념이 여기에 모입니다.' : '찾는 말이 없습니다. 다른 말로 찾아보세요.'}</p>`);
@@ -497,6 +517,8 @@
     $('#only').setAttribute('aria-pressed', state.onlyMarked);
   }
   document.addEventListener('toggle', e => {
+    const st = e.target.dataset && e.target.dataset.step;
+    if (st) { e.target.open ? opened.add(st) : opened.delete(st); return; }
     const u = e.target.dataset && e.target.dataset.u;
     if (!u || state.q.trim() || state.onlyMarked) return;
     e.target.open ? state.open.add(u) : state.open.delete(u);
@@ -601,6 +623,7 @@
   function applyRoute(h) {
     routeNow = h;
     for (const key in picked) delete picked[key];
+    opened.clear();
     const m = h.match(/^c\/(\w+)$/);
     if (h === 'problems') state.view = 'problems';
     else { state.view = 'read'; state.cur = m && byId[m[1]] ? m[1] : null; }

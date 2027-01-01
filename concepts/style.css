@@ -178,6 +178,26 @@ html[data-site] .uplink { display: inline-block; }
 .qa { padding: 10px 0; border-top: 1px solid var(--line); }
 .qa .qt { margin: 0 0 8px; font-weight: 600; }
 .qa .figbox { margin: 0 0 10px; max-width: 320px; }
+.next { border-top: 2px solid var(--accent); margin-top: 24px; }
+.next .stage { align-self: flex-start; background: var(--accent); color: var(--surface); border-radius: 999px; padding: 1px 12px; font-size: .82rem; font-weight: 600; }
+.next h3 { font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; color: var(--ink); letter-spacing: 0; }
+.next .qnote { color: var(--muted); font-size: .9rem; }
+.walk { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; max-width: 42em; }
+.walk > * { margin: 0; }
+.walk h4 { margin: 0; font-size: .95rem; color: var(--accent); }
+.walk .qt { font-weight: 600; line-height: 1.9; }
+.walk .figbox { max-width: 340px; }
+.walk ol { list-style: none; counter-reset: st; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.walk li { counter-increment: st; border-top: 1px solid var(--line); padding-top: 10px; }
+.walk li p { margin: 0; line-height: 1.95; }
+.walk li .figbox { margin-top: 8px; }
+.walk .sh::before, .walk summary strong::before { content: counter(st) ". "; font-weight: 600; }
+.walk .sh span, .walk summary span { color: var(--muted); font-size: .9rem; margin-left: 6px; }
+.walk summary { cursor: pointer; padding: 4px 0; }
+.walk details p { padding-top: 6px; }
+.ck.nx { border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; padding: 0 7px; font-size: .72rem; margin-left: auto; }
+.nexts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px !important; }
+.nexts > span { color: var(--muted); font-size: .9rem; }
 .qopt { padding: 6px 14px; text-align: left; border-radius: 12px; }
 .qopt.ok { border-color: #2a8f5b; box-shadow: inset 0 0 0 1px #2a8f5b; }
 .qopt.no { border-color: var(--warn); color: var(--warn); }
