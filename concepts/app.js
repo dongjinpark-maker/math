@@ -190,7 +190,14 @@
     : SYNC.state.ok ? `기록은 고칠 때마다 자동으로 보관됩니다. 보관된 기록은 이 자료의 설명을 고치는 데 쓰입니다. 마지막으로 보관한 때 ${clock(SYNC.state.at)}.`
     : '기록은 고칠 때마다 자동으로 보관됩니다. 지금 보관함과 맞추는 중입니다.';
   if (SYNC) {
-    SYNC.watch(() => { const el = $('#syncline'); if (el) el.textContent = syncLine(); });
+    let wasOn = SYNC.state.on;
+    SYNC.watch(() => {
+      if (SYNC.state.on !== wasOn) {      // 열쇠가 생기거나 없어졌다: 단추가 달라지므로 첫 화면을 다시 그린다
+        wasOn = SYNC.state.on;
+        if (!state.cur && state.view === 'read' && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) render(false);
+      }
+      const el = $('#syncline'); if (el) el.textContent = syncLine();
+    });
     const leave = () => { if (pushTimer) pushNow(true); };
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
@@ -616,7 +623,7 @@
       return;
     }
     if (b.id === 'conn') {
-      if (SYNC.state.on) { clearTimeout(pushTimer); pushTimer = null; SYNC.forget(); return render(false); }
+      if (SYNC.state.on) { clearTimeout(pushTimer); pushTimer = null; SYNC.forget(); return; }
       const io = $('#io');
       io.hidden = false;
       io.innerHTML = `<label for="iotext">받은 링크를 통째로 붙여 넣으세요. 이 브라우저의 기록이 자동으로 보관되고, 다른 기기의 기록과 이어집니다.</label>
@@ -626,9 +633,10 @@
       return;
     }
     if (b.id === 'doconn') {
-      if (!SYNC.connect($('#iotext').value)) { $('#iomsg').textContent = '링크가 온전하지 않습니다. 끝까지 복사했는지 확인해 주세요.'; return; }
-      render(false);
-      syncNow();
+      SYNC.connect($('#iotext').value).then(ok => {
+        if (!ok) { const m = $('#iomsg'); if (m) m.textContent = '링크가 온전하지 않거나 이 브라우저에 넣어 둘 수 없습니다. 끝까지 복사했는지 확인해 주세요.'; return; }
+        syncNow();
+      });
       return;
     }
     if (b.id === 'savenow') {
@@ -663,5 +671,5 @@
 
   $('#units').innerHTML = `<button type="button" class="u" data-unit="all">모두</button>` + UNITS.map(u => `<button type="button" class="u" data-unit="${u.id}">${u.name}</button>`).join('');
   applyRoute(location.hash.slice(1));
-  syncNow();
+  if (SYNC) SYNC.ready.then(syncNow);
 })();

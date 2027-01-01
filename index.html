@@ -65,7 +65,7 @@
 </div>
 <script>
   document.getElementById('relock').addEventListener('click', function () { if (window.MathGate) MathGate.lock(); });
-  if (window.MathSync) document.getElementById('syncnote').hidden = !MathSync.state.on;
+  if (window.MathSync) MathSync.watch(function (st) { document.getElementById('syncnote').hidden = !st.on; });
 </script>
 </body>
 </html>
