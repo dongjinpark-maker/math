@@ -127,6 +127,75 @@
   let last = store.get('mathwords.last.v1', null);
   if (!byId[last]) last = null;
 
+  /* ── 집 PC의 기록 상자와 맞추기(../assets/sync.js). 열쇠를 받은 브라우저에서만 돈다 ──
+     개념마다 표시·메모·확인 물음을 마지막으로 고친 때를 적어 두고, 두 쪽이 다르면 나중에 고친 쪽을 따른다.
+     때가 같으면(때를 적기 전의 기록) 없는 것만 채운다. 열어 본 개념은 합치고, 처음 고른 결과는 지우지 않는다. */
+  const SYNC = WHO && window.MathSync ? window.MathSync : null;
+  const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const stamp = new Map(Object.entries(obj(store.get('mathwords.stamp.v1', {}))).filter(([id, t]) => byId[id] && t > 0));
+  let lastAt = +store.get('mathwords.lastat.v1', 0) || 0;
+  const syncDoc = () => ({ v: 1, m: Object.fromEntries(marks), n: Object.fromEntries(notes), q: quizOut(), s: ORDER.filter(t => seen.has(t.id)).map(t => t.id), l: last, lt: lastAt, u: Object.fromEntries(stamp) });
+  const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(key => [key, x[key]])) : x));
+  let pushTimer = null;
+  const pushNow = leaving => { clearTimeout(pushTimer); pushTimer = null; return SYNC && SYNC.state.on ? SYNC.push('concepts', syncDoc(), leaving) : Promise.resolve(false); };
+  const pushSoon = () => { if (!SYNC || !SYNC.state.on) return; clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 4000); };
+  const touch = id => { stamp.set(id, Date.now()); store.set('mathwords.stamp.v1', Object.fromEntries(stamp)); pushSoon(); };
+  function mergeRemote(o) {
+    if (!o || typeof o !== 'object') return false;
+    const before = canon(syncDoc());
+    const rm = obj(o.m), rn = obj(o.n), rq = obj(o.q), ru = obj(o.u);
+    const fill = (a, b) => a.split('').map((c, i) => (c === '-' ? b[i] : c)).join('');
+    for (const id of new Set([...Object.keys(rm), ...Object.keys(rn), ...Object.keys(rq), ...Object.keys(ru)])) {
+      if (!byId[id]) continue;
+      const mine = stamp.get(id) || 0, theirs = +ru[id] > 0 ? +ru[id] : 0, n = quizLen(id);
+      const r = typeof rq[id] === 'string' ? rq[id].split('|') : [], rf = fitQ(r[0], n), rl = fitQ(r[1], n);
+      const rec = quiz.get(id) || { f: '-'.repeat(n), l: '-'.repeat(n) };
+      const rmark = id in rm ? (reasonName[rm[id]] ? rm[id] : '') : null;
+      const rnote = typeof rn[id] === 'string' && rn[id].trim() ? rn[id].slice(0, NOTE_MAX) : '';
+      if (theirs > mine) {               // 저쪽에서 더 나중에 고쳤다
+        rmark === null ? marks.delete(id) : marks.set(id, rmark);
+        rnote ? notes.set(id, rnote) : notes.delete(id);
+        rec.l = fill(rl, rec.l);
+        stamp.set(id, theirs);
+      } else {
+        if (theirs === mine) {           // 어느 쪽이 나중인지 모른다: 없는 것만 채운다
+          if (rmark !== null && (!marks.has(id) || (rmark && !marks.get(id)))) marks.set(id, rmark);
+          if (rnote && !notes.has(id)) notes.set(id, rnote);
+        }
+        rec.l = fill(rec.l, rl);
+      }
+      // 처음 고른 결과: 빈 칸은 채우고, 두 쪽이 다르게 적었으면 틀린 쪽으로 둔다(어느 기기에서 맞춰도 같은 결과가 되게)
+      rec.f = rec.f.split('').map((c, i) => (c === '-' ? rf[i] : rf[i] === '-' || rf[i] === c ? c : '0')).join('');
+      if (n && /[01]/.test(rec.f)) quiz.set(id, rec);
+    }
+    for (const id of Array.isArray(o.s) ? o.s : []) if (byId[id]) seen.add(id);
+    const rlt = +o.lt > 0 ? +o.lt : 0;
+    if (byId[o.l] && (!last || rlt > lastAt)) { last = o.l; lastAt = Math.max(rlt, lastAt); }
+    saveMarks(); saveNotes(); saveQuiz();
+    store.set('mathwords.seen.v1', [...seen]); store.set('mathwords.last.v1', last); store.set('mathwords.lastat.v1', lastAt);
+    store.set('mathwords.stamp.v1', Object.fromEntries(stamp));
+    return canon(syncDoc()) !== before;
+  }
+  // 상자에서 받아 합치고, 합친 것이 상자의 것과 다르면 올린다
+  async function syncNow() {
+    if (!SYNC || !SYNC.state.on) return;
+    const remote = await SYNC.pull('concepts');
+    if (!SYNC.state.ok) return;
+    if (mergeRemote(remote)) { renderToc(); if (!/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) render(false); }
+    if (!remote || canon(syncDoc()) !== canon({ v: 1, m: obj(remote.m), n: obj(remote.n), q: obj(remote.q), s: Array.isArray(remote.s) ? remote.s : [], l: remote.l === undefined ? null : remote.l, lt: +remote.lt || 0, u: obj(remote.u) })) await pushNow();
+  }
+  const clock = t => { const d = new Date(t); return `${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분`; };
+  const syncLine = () => !SYNC || !SYNC.state.on ? '이 기록은 이 기기의 이 브라우저에만 있습니다. 직접 내보내서 보내지 않으면 누구에게도 가지 않습니다.'
+    : SYNC.state.ok === false ? '이 기록은 이 브라우저와 집 PC에 보관됩니다. 지금은 집 PC에 닿지 않아 이 브라우저에만 적어 두었습니다. 닿으면 이어서 맞춥니다.'
+    : SYNC.state.ok ? `이 기록은 이 브라우저와 집 PC에 보관됩니다. 집 PC에 보관된 기록은 설명을 고치는 데 쓰입니다. 마지막으로 맞춘 때 ${clock(SYNC.state.at)}.`
+    : '이 기록은 이 브라우저와 집 PC에 보관됩니다. 집 PC와 맞추는 중입니다.';
+  if (SYNC) {
+    SYNC.watch(() => { const el = $('#syncline'); if (el) el.textContent = syncLine(); const c = $('#conn'); if (c) c.textContent = SYNC.state.on ? '이 기기에서 잇기 끊기' : '집 PC와 잇기'; });
+    const leave = () => { if (pushTimer) pushNow(true); };
+    window.addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
+  }
+
   const state = { view: 'read', cur: null, card: null, unit: 'all', q: '', onlyMarked: false, open: new Set(['base']) };
   let pendingProblem = null;
   const termProblems = {};
@@ -181,7 +250,7 @@
     const put = (v, c) => v.slice(0, k) + c + v.slice(k + 1);
     if (rec.f[k] === '-') rec.f = put(rec.f, ch);      // 처음 고른 것만 「처음」으로 남는다
     rec.l = put(rec.l, ch);
-    quiz.set(id, rec); saveQuiz();
+    quiz.set(id, rec); saveQuiz(); touch(id);
     picked[id + ':' + k] = o;
     b.closest('.qa').outerHTML = quizItemHTML(id, k);
     const again = document.querySelector(`[data-qa="${id}:${k}"] [aria-pressed="true"]`);
@@ -263,6 +332,7 @@
       if (/[01]/.test(rec.f)) quiz.set(id, rec);
     }
     saveMarks(); saveNotes(); saveQuiz(); store.set('mathwords.seen.v1', [...seen]);
+    pushSoon();
     return { nm, ns, nn, nq };
   }
   function recordHTML() {
@@ -273,8 +343,8 @@
       <p class="rsum">열어 본 개념 ${seen.size} / ${TERMS.length} · 다시 볼 개념 ${ms.length}개 · 메모 ${notes.size}개 · 확인 물음 ${qCount('01')} / ${QTOTAL}</p>
       ${rows.length ? `<ul class="rlist">${rows.map(t => `<li><button type="button" class="lk" data-read="${t.id}">${rich(t.term, false)}</button><span>${unitName[t.u]}${marks.has(t.id) ? ' · ★' + (marks.get(t.id) ? ' ' + reasonName[marks.get(t.id)] : ' 다시 볼 개념') : ''}${missed(t.id) ? ' · △ 확인 물음에서 처음에 틀림' : ''}</span>${notes.has(t.id) ? `<p class="rmemo">${esc(notes.get(t.id).trim())}</p>` : ''}</li>`).join('')}</ul>` : ''}
       ${blind ? `<p class="rnote">★ 없이 △만 있는 개념이 ${blind}개 있습니다. 안다고 느꼈지만 확인 물음에서 처음에 틀린 곳입니다. 먼저 다시 읽어 볼 만합니다.</p>` : ''}
-      <p class="rnote">이 기록은 이 기기의 이 브라우저에만 있습니다. 직접 내보내서 보내지 않으면 누구에게도 가지 않습니다.</p>
-      <p class="rbtn"><button type="button" id="exp">기록 내보내기</button><button type="button" id="imp">기록 가져오기</button></p>
+      <p class="rnote" id="syncline" role="status">${syncLine()}</p>
+      <p class="rbtn"><button type="button" id="exp">기록 내보내기</button><button type="button" id="imp">기록 가져오기</button>${SYNC ? `<button type="button" id="conn">${SYNC.state.on ? '이 기기에서 잇기 끊기' : '집 PC와 잇기'}</button>` : ''}</p>
       <div id="io" hidden></div>
     </div>`;
   }
@@ -309,7 +379,7 @@
     if (!id) return;
     const v = e.target.value;
     v.trim() ? notes.set(id, v) : notes.delete(id);
-    saveNotes();
+    saveNotes(); touch(id);
     $('#memomsg').textContent = v.trim() ? `저장됨 · ${v.length} / ${NOTE_MAX}` : '';
   });
   document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.memo) renderToc(); });
@@ -448,8 +518,8 @@
     if (read) {
       const t = byId[state.cur];
       if (t) {
-        seen.add(t.id); store.set('mathwords.seen.v1', [...seen]);
-        last = t.id; store.set('mathwords.last.v1', last);
+        if (!seen.has(t.id)) { seen.add(t.id); store.set('mathwords.seen.v1', [...seen]); pushSoon(); }
+        if (last !== t.id) { last = t.id; lastAt = Date.now(); store.set('mathwords.last.v1', last); store.set('mathwords.lastat.v1', lastAt); pushSoon(); }
         state.open.add(t.u);
       }
       $('#view').innerHTML = t ? lessonHTML(t.id) : homeHTML();
@@ -531,7 +601,7 @@
     if (b.dataset.mark) {
       const id = b.dataset.mark;
       marks.has(id) ? marks.delete(id) : marks.set(id, '');
-      saveMarks();
+      saveMarks(); touch(id);
       $('#markbox').innerHTML = markHTML(id);
       $('#markbox .mark').focus({ preventScroll: true });
       return renderToc();
@@ -539,10 +609,26 @@
     if (b.dataset.reason) {
       const id = b.dataset.for, k = b.dataset.reason;
       marks.set(id, marks.get(id) === k ? '' : k);
-      saveMarks();
+      saveMarks(); touch(id);
       $('#markbox').innerHTML = markHTML(id);
       const again = $(`#markbox [data-reason="${k}"]`);
       if (again) again.focus({ preventScroll: true });
+      return;
+    }
+    if (b.id === 'conn') {
+      if (SYNC.state.on) { SYNC.forget(); return; }
+      const io = $('#io');
+      io.hidden = false;
+      io.innerHTML = `<label for="iotext">받은 링크를 통째로 붙여 넣으세요. 이 브라우저의 기록이 집 PC에 보관되고, 다른 기기의 기록과 이어집니다.</label>
+      <textarea id="iotext" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <p class="rbtn"><button type="button" id="doconn">잇기</button><span id="iomsg" role="status"></span></p>`;
+      $('#iotext').focus();
+      return;
+    }
+    if (b.id === 'doconn') {
+      if (!SYNC.connect($('#iotext').value)) { $('#iomsg').textContent = '링크가 온전하지 않습니다. 끝까지 복사했는지 확인해 주세요.'; return; }
+      $('#io').hidden = true;
+      syncNow();
       return;
     }
     if (b.id === 'exp') return showExport();
@@ -572,4 +658,5 @@
 
   $('#units').innerHTML = `<button type="button" class="u" data-unit="all">모두</button>` + UNITS.map(u => `<button type="button" class="u" data-unit="${u.id}">${u.name}</button>`).join('');
   applyRoute(location.hash.slice(1));
+  syncNow();
 })();

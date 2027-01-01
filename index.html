@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>수학 공부 자료</title>
 <script src="assets/gate.js"></script>
+<script src="assets/sync.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@700&display=swap" rel="stylesheet">
@@ -58,11 +59,13 @@
   </main>
   <footer>
     <p>읽은 자리와 표시는 지금 쓰는 브라우저에, 들어온 번호의 칸에 남습니다. 어디로도 보내지 않습니다.</p>
+    <p id="syncnote" hidden>이 브라우저는 집 PC와 이어져 있습니다. 기록이 집 PC에도 보관됩니다.</p>
     <p><button type="button" id="relock">다른 번호로 들어가기</button></p>
   </footer>
 </div>
 <script>
   document.getElementById('relock').addEventListener('click', function () { if (window.MathGate) MathGate.lock(); });
+  if (window.MathSync) document.getElementById('syncnote').hidden = !MathSync.state.on;
 </script>
 </body>
 </html>
