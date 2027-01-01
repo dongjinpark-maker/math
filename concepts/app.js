@@ -366,7 +366,7 @@
     const ms = ORDER.filter(t => marks.has(t.id)), rows = ORDER.filter(t => marks.has(t.id) || notes.has(t.id) || missed(t.id));
     const blind = ORDER.filter(t => missed(t.id) && !marks.has(t.id)).length;
     return `<div class="record">
-      <h2>내 기록</h2>
+      <h2>내 기록${GATE && GATE.label && WHO !== GATE.legacyOwner ? ' · ' + GATE.label : ''}</h2>
       <p class="rsum">열어 본 개념 ${seen.size} / ${TERMS.length} · 다시 볼 개념 ${ms.length}개 · 메모 ${notes.size}개 · 확인 물음 ${qCount('01')} / ${QTOTAL}</p>
       ${rows.length ? `<ul class="rlist">${rows.map(t => `<li><button type="button" class="lk" data-read="${t.id}">${rich(t.term, false)}</button><span>${unitName[t.u]}${marks.has(t.id) ? ' · ★' + (marks.get(t.id) ? ' ' + reasonName[marks.get(t.id)] : ' 다시 볼 개념') : ''}${missed(t.id) ? ' · △ 확인 물음에서 처음에 틀림' : ''}</span>${notes.has(t.id) ? `<p class="rmemo">${esc(notes.get(t.id).trim())}</p>` : ''}</li>`).join('')}</ul>` : ''}
       ${blind ? `<p class="rnote">★ 없이 △만 있는 개념이 ${blind}개 있습니다. 안다고 느꼈지만 확인 물음에서 처음에 틀린 곳입니다. 먼저 다시 읽어 볼 만합니다.</p>` : ''}

@@ -4,6 +4,7 @@
 
    번호는 사람을 가리는 데 쓴다. 사람마다 바뀌지 않는 칸 이름(id)이 있고, 번호는 그 칸을 여는 것일 뿐이다.
    기록은 칸 이름 아래에 남으므로 번호를 바꿔도 기록은 그대로다. 번호가 바뀌면 그 사람에게 한 번 다시 묻는다.
+   여럿이 같은 번호를 쓸 수 있다. 번호만 넣으면 먼저 적힌 칸이 열리고, 보관 링크로 들어오면 링크 주인의 칸이 열린다(sync.js).
    아래 PEOPLE에는 칸 이름과 번호의 지문만 적는다. 누구의 칸인지와 번호 자체는 이 저장소에 두지 않는다.
 
    쓰는 법: 페이지의 <head>에서 다른 스크립트보다 먼저 부른다.
@@ -16,8 +17,8 @@
   var KEY = 'math.gate.v2';        // { id, mark }
   /* PEOPLE:BEGIN (손으로 고치지 않는다. 저장소 밖의 번호표에서 만들어 넣는다) */
   var PEOPLE = [
-    { id: 'p1', mark: '1tzl6gt5p2i' },
-    { id: 'p2', mark: 'mg3tl6g5oj' }
+    { id: 'p1', mark: '1tzl6gt5p2i', label: '학습용' },
+    { id: 'p2', mark: '1tzl6gt5p2i', label: '확인용' }
   ];
   /* PEOPLE:END */
   var root = document.documentElement;
@@ -35,15 +36,22 @@
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   }
-  function byMark(m) { for (var i = 0; i < PEOPLE.length; i++) if (PEOPLE[i].mark === m) return PEOPLE[i]; return null; }
+  function person(id) { return PEOPLE.filter(function (p) { return p.id === id; })[0] || null; }
+  // 번호의 주인. 여럿이면 이 브라우저가 쓰던 칸(hint), 없으면 먼저 적힌 칸
+  function byMark(m, hint) {
+    var same = PEOPLE.filter(function (p) { return p.mark === m; });
+    return same.filter(function (p) { return p.id === hint; })[0] || same[0] || null;
+  }
+  var hint = '';   // 번호가 바뀌어 다시 묻는 브라우저가 쓰던 칸
   function stores() { var a = []; try { a.push(localStorage); } catch (e) {} try { a.push(sessionStorage); } catch (e) {} return a; }
   function read() {
     var ss = stores(), i, o, p;
     for (i = 0; i < ss.length; i++) {
       try {
         o = JSON.parse(ss[i].getItem(KEY) || 'null');
-        p = o && byMark(o.mark);
-        if (p && p.id === o.id) return p.id;   // 번호가 바뀌었으면 지문이 달라져 여기서 걸리고, 다시 묻는다
+        p = o && person(o.id);
+        if (p && p.mark === o.mark) return p.id;
+        if (p) hint = p.id;   // 번호가 바뀌었으면 지문이 달라져 여기서 걸리고, 다시 묻는다
       } catch (e) {}
     }
     try {   // 칸을 나누기 전(v1)에 들어온 브라우저: 그때 넣은 번호의 주인으로 잇는다
@@ -62,11 +70,20 @@
 
   var gate = window.MathGate = {
     id: '',
+    label: '',                   // 칸의 쓰임(번호를 함께 쓸 때만 적혀 있다)
     legacyOwner: 'p1',   // 칸을 나누기 전에 이 주소에 남은 기록의 주인(그때는 번호가 하나였다)
     mark: mark,
+    // 같은 번호를 쓰는 다른 칸들 [{ id, label }]
+    others: function () {
+      var me = person(gate.id);
+      return me ? PEOPLE.filter(function (p) { return p.mark === me.mark && p.id !== me.id; }).map(function (p) { return { id: p.id, label: p.label || p.id }; }) : [];
+    },
+    // 같은 번호를 쓰는 다른 칸으로 옮긴다. 옮겼으면 true(부른 쪽이 페이지를 다시 연다)
+    enter: function (id) { return gate.others().some(function (p) { return p.id === id; }) && write(person(id)); },
     lock: function () { stores().forEach(function (st) { try { st.removeItem(KEY); } catch (e) {} }); location.reload(); }
   };
   gate.id = read();
+  gate.label = gate.id ? person(gate.id).label || '' : '';
   if (gate.id) return;
 
   root.classList.add('gate-wait');
@@ -109,7 +126,7 @@
       e.preventDefault();
       var v = input.value.replace(/\s+/g, '');
       if (!v) { input.focus(); return; }
-      var p = byMark(mark(v));
+      var p = byMark(mark(v), hint);
       if (p) {
         if (write(p)) location.reload();   // 들어온 사람의 기록 칸으로 페이지를 다시 연다
         else msg.textContent = '이 브라우저는 저장이 막혀 있어 들어갈 수 없습니다. 보통 창에서 다시 열어 주세요.';

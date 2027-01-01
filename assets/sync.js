@@ -8,7 +8,8 @@
    열쇠는 다시 꺼내 읽을 수 없는 형태로 둔다(IndexedDB의 CryptoKey). 저장소(localStorage)에는 「열쇠가 있다」는 표시만 남는다.
    열쇠가 있으면 자동 보관이 기본이다. 끄는 것은 쓰는 사람이 고른 때뿐이고, 꺼도 열쇠는 남아 링크 없이 다시 켠다.
    열쇠가 든 링크로 다시 들어오면 켜진다.
-   링크의 주인(잠긴 칸에 적힌 이름)이 들어온 번호의 칸 이름과 다르면 받지 않는다. 두 사람의 기록이 섞이지 않게 하는 것이다.
+   링크의 주인(잠긴 칸에 적힌 이름)이 지금 칸과 다르면, 같은 번호를 쓰는 칸이면 그 칸으로 옮겨 가고 아니면 받지 않는다.
+   그래서 열쇠는 늘 제 칸에만 있고, 두 사람의 기록이 섞이지 않는다.
 
    보관함의 주소는 바뀔 수 있다. 지금 주소는 같은 출처의 ENTRY 파일에 잠겨 올라오고, 열쇠로 자기 칸만 푼다.
    그 칸에 적힌 곳 가운데 주소가 /u/<이름>/ 으로 끝나는 것이 내 자리이고, 그 아래 box/math 가 이 사이트의 상자다.
@@ -64,6 +65,7 @@
   async function adopt(key) {
     var mine = null;
     try { mine = await readEntry(key); } catch (e) {}          // 닿지 않으면 주인을 아직 모른다
+    if (mine && mine.id && mine.id !== who && await moveTo(mine.id, key)) return new Promise(function () {});   // 페이지가 다시 열린다
     state.other = !!(mine && mine.id && mine.id !== who);
     if (state.other || !mine && master) {                      // 남의 링크거나, 모르는데 쓰던 열쇠가 있다: 쓰던 것을 그대로 쓴다
       if (state.other) { try { await vault('readwrite', function (st) { return st.delete(who + '.new'); }); } catch (e) {} }
@@ -72,6 +74,15 @@
     master = key; url = ''; whole = null; setFlag('1');
     // 넣어 두지 못하는 브라우저에서도 이번에 열려 있는 동안은 쓴다
     try { await vault('readwrite', function (st) { st.delete(who + '.new'); return st.put(key, who); }); } catch (e) {}
+    return true;
+  }
+  // 같은 번호를 쓰는 다른 칸의 열쇠다: 그 칸에 넣고 그 칸으로 페이지를 다시 연다
+  async function moveTo(id, key) {
+    if (!gate.others().some(function (p) { return p.id === id; })) return false;
+    try { await vault('readwrite', function (st) { st.delete(who + '.new'); return st.put(key, id); }); } catch (e) { return false; }
+    if (!gate.enter(id)) return false;
+    try { localStorage.setItem('math.sync.v1.' + id, '1'); } catch (e) {}
+    location.reload();
     return true;
   }
   async function drop() {
@@ -144,7 +155,12 @@
     await ready;
     if (!master) throw new Error('열쇠 없음');
     var mine = await readEntry(master);
-    if (mine && mine.id && mine.id !== who) { await drop(); state.other = true; throw new Error('다른 번호의 열쇠'); }
+    if (mine && mine.id && mine.id !== who) {
+      var stray = master;
+      await drop();
+      if (await moveTo(mine.id, stray)) return new Promise(function () {});
+      state.other = true; throw new Error('다른 번호의 열쇠');
+    }
     var hit = ((mine && mine.services) || []).filter(function (s) { return s && typeof s.url === 'string' && PLACE.test(s.url); })[0];
     if (!hit) throw new Error('자리 없음');
     return hit.url + SLOT;
