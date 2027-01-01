@@ -351,7 +351,7 @@
       ${rows.length ? `<ul class="rlist">${rows.map(t => `<li><button type="button" class="lk" data-read="${t.id}">${rich(t.term, false)}</button><span>${unitName[t.u]}${marks.has(t.id) ? ' · ★' + (marks.get(t.id) ? ' ' + reasonName[marks.get(t.id)] : ' 다시 볼 개념') : ''}${missed(t.id) ? ' · △ 확인 물음에서 처음에 틀림' : ''}</span>${notes.has(t.id) ? `<p class="rmemo">${esc(notes.get(t.id).trim())}</p>` : ''}</li>`).join('')}</ul>` : ''}
       ${blind ? `<p class="rnote">★ 없이 △만 있는 개념이 ${blind}개 있습니다. 안다고 느꼈지만 확인 물음에서 처음에 틀린 곳입니다. 먼저 다시 읽어 볼 만합니다.</p>` : ''}
       <p class="rnote" id="syncline" role="status">${syncLine()}</p>
-      <p class="rbtn">${SYNC && SYNC.state.on ? '<button type="button" id="savenow">지금 보관</button>' : ''}<button type="button" id="exp">기록 내보내기</button><button type="button" id="imp">기록 가져오기</button>${SYNC ? `<button type="button" id="conn">${SYNC.state.on ? '이 기기에서 보관 끊기' : '보관함 잇기'}</button>` : ''}<span id="savemsg" role="status"></span></p>
+      <p class="rbtn">${SYNC && SYNC.state.on ? '<button type="button" id="savenow">지금 보관</button>' : ''}<button type="button" id="exp">기록 내보내기</button><button type="button" id="imp">기록 가져오기</button>${SYNC ? `<button type="button" id="conn">${SYNC.state.on ? '자동 보관 끄기' : '자동 보관 켜기'}</button>` : ''}<span id="savemsg" role="status"></span></p>
       <div id="io" hidden></div>
     </div>`;
   }
@@ -623,18 +623,26 @@
       return;
     }
     if (b.id === 'conn') {
-      if (SYNC.state.on) { clearTimeout(pushTimer); pushTimer = null; SYNC.forget(); return; }
       const io = $('#io');
       io.hidden = false;
-      io.innerHTML = `<label for="iotext">받은 링크를 통째로 붙여 넣으세요. 이 브라우저의 기록이 자동으로 보관되고, 다른 기기의 기록과 이어집니다.</label>
+      if (SYNC.state.on) {      // 끄면 다시 켤 때 링크가 있어야 하므로 한 번 더 묻는다
+        io.innerHTML = `<p>자동 보관을 끄면 이 기기에서 고친 기록은 더 보관되지 않습니다. 지금까지 보관된 기록과 이 브라우저의 기록은 그대로 남습니다. 다시 켜려면 받은 보관 링크가 필요합니다.</p>
+      <p class="rbtn"><button type="button" id="dodisc">끄기</button><button type="button" id="nodisc">그대로 두기</button></p>`;
+        $('#nodisc').focus();
+        return;
+      }
+      io.innerHTML = `<label for="iotext">받은 보관 링크를 통째로 붙여 넣으세요. 켜면 이 브라우저의 기록이 자동으로 보관되고, 다른 기기에서 쓴 기록과 합쳐집니다.</label>
       <textarea id="iotext" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-      <p class="rbtn"><button type="button" id="doconn">잇기</button><span id="iomsg" role="status"></span></p>`;
+      <p class="rbtn"><button type="button" id="doconn">켜기</button><span id="iomsg" role="status"></span></p>`;
       $('#iotext').focus();
       return;
     }
+    if (b.id === 'nodisc') { const io = $('#io'); io.hidden = true; io.innerHTML = ''; $('#conn').focus(); return; }
+    if (b.id === 'dodisc') { clearTimeout(pushTimer); pushTimer = null; SYNC.forget(); return render(false); }
     if (b.id === 'doconn') {
       SYNC.connect($('#iotext').value).then(ok => {
         if (!ok) { const m = $('#iomsg'); if (m) m.textContent = '링크가 온전하지 않거나 이 브라우저에 넣어 둘 수 없습니다. 끝까지 복사했는지 확인해 주세요.'; return; }
+        render(false);      // 붙여 넣는 칸에 커서가 남아 있어도 단추와 안내를 바로 고친다
         syncNow();
       });
       return;
