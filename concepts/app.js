@@ -119,6 +119,10 @@
       if (/[01]/.test(fitQ(f, n))) quiz.set(id, { f: fitQ(f, n), l: fitQ(l, n) });
     }
   }
+  // 따라가기에서 연 줄 수: 개념 id → 1~4. 다시 열었을 때 본 데까지 보인다
+  const walkKey = (id, n) => id + (n ? ':' + n : ''), walked = {};
+  const addWalk = o => { for (const [key, v] of Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {})) if (byId[key.split(':')[0]] && STEPS[key.split(':')[0]] && v >= 1 && v <= 9) walked[key] = Math.max(walked[key] || 1, Math.floor(v)); };
+  addWalk(store.get('mathwords.walk.v1', {}));
   const quizOut = () => Object.fromEntries([...quiz].map(([id, r]) => [id, r.f + '|' + r.l]));
   const saveQuiz = () => store.set('mathwords.quiz.v1', quizOut());
   const missed = id => quiz.has(id) && quiz.get(id).f.includes('0');      // 처음에 틀린 물음이 있는 개념
@@ -135,7 +139,7 @@
   const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   const stamp = new Map(Object.entries(obj(store.get('mathwords.stamp.v1', {}))).filter(([id, t]) => byId[id] && t > 0));
   let lastAt = +store.get('mathwords.lastat.v1', 0) || 0;
-  const syncDoc = () => ({ v: 1, m: Object.fromEntries(marks), n: Object.fromEntries(notes), q: quizOut(), s: ORDER.filter(t => seen.has(t.id)).map(t => t.id), l: last, lt: lastAt, u: Object.fromEntries(stamp) });
+  const syncDoc = () => ({ v: 1, m: Object.fromEntries(marks), n: Object.fromEntries(notes), q: quizOut(), s: ORDER.filter(t => seen.has(t.id)).map(t => t.id), l: last, lt: lastAt, u: Object.fromEntries(stamp), wk: { ...walked } });
   const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(key => [key, x[key]])) : x));
   let pushTimer = null;
   const pushSoon = () => { if (!SYNC || !SYNC.state.on) return; clearTimeout(pushTimer); pushTimer = setTimeout(syncNow, 4000); };
@@ -169,6 +173,7 @@
       if (n && /[01]/.test(rec.f)) quiz.set(id, rec);
     }
     for (const id of Array.isArray(o.s) ? o.s : []) if (byId[id]) seen.add(id);
+    addWalk(o.wk); store.set('mathwords.walk.v1', walked);      // 더 많이 연 쪽을 따른다
     const rlt = +o.lt > 0 ? +o.lt : 0;
     if (byId[o.l] && (!last || rlt > lastAt)) { last = o.l; lastAt = Math.max(rlt, lastAt); }
     saveMarks(); saveNotes(); saveQuiz();
@@ -176,7 +181,7 @@
     store.set('mathwords.stamp.v1', Object.fromEntries(stamp));
     return canon(syncDoc()) !== before;
   }
-  const plain = o => ({ v: 1, m: obj(o.m), n: obj(o.n), q: obj(o.q), s: Array.isArray(o.s) ? o.s : [], l: o.l === undefined ? null : o.l, lt: +o.lt || 0, u: obj(o.u) });
+  const plain = o => ({ v: 1, m: obj(o.m), n: obj(o.n), q: obj(o.q), s: Array.isArray(o.s) ? o.s : [], l: o.l === undefined ? null : o.l, lt: +o.lt || 0, u: obj(o.u), wk: obj(o.wk) });
   const redraw = () => { renderToc(); if (!/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) render(false); };      // 글을 쓰는 중이면 차례만 고친다
   // 상자에서 받아 합치고, 합친 것이 상자의 것과 다르면 올린다. 그사이 다른 기기가 고쳤으면 다시 받아 합친다.
   async function syncOnce() {
@@ -260,21 +265,26 @@
   // 보기는 자료에 정답을 맨 앞에 적어 두고, 화면에서는 물음마다 정해진 만큼 돌려서 보여 준다.
   const rotOf = (id, k, n) => ([...id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) + k * 5 + 1) % n;
   const picked = {};      // 이번에 이 화면에서 고른 것: 'id:k' → 고른 보기
+  const redo = new Set();      // 「다시 풀기」를 누른 개념. 다른 개념에 다녀오면 풀린다
+  const DID = '<span class="did">✓ 했음</span>';
+  const quizDone = id => quiz.has(id) && !quiz.get(id).f.includes('-');
   function quizItemHTML(id, k) {
-    const it = QUIZ[id][k], n = it.c.length, rot = rotOf(id, k, n), key = id + ':' + k, pick = picked[key];
-    const was = quiz.has(id) ? quiz.get(id).f[k] : '-';
+    const it = QUIZ[id][k], n = it.c.length, rot = rotOf(id, k, n), key = id + ':' + k;
+    // 지난번에 맞힌 물음은 푼 그대로 보인다. 틀린 채로 둔 것은 무엇을 골랐는지 적어 두지 않았으므로 다시 고르게 한다
+    const was = quiz.has(id) && !redo.has(id) ? quiz.get(id).l[k] : '-', pick = key in picked ? picked[key] : was === '1' ? 0 : undefined;
     const opts = it.c.map((_, i) => (i + rot) % n).map(o =>
       `<button type="button" class="chip qopt${pick === undefined ? '' : o === 0 ? ' ok' : o === pick ? ' no' : ''}" data-ans="${key}:${o}" aria-pressed="${pick === o}">${rich(it.c[o], false)}</button>`).join('');
     const res = pick === undefined
-      ? (was === '-' ? '' : `<p class="qr was">지난번에는 처음에 ${was === '1' ? '맞혔습니다' : '틀렸습니다'}. 다시 골라 볼 수 있습니다.</p>`)
+      ? (was === '0' ? '<p class="qr was">지난번에 틀렸습니다. 다시 골라 봅니다.</p>' : '')
       : `<p class="qr ${pick === 0 ? 'ok' : 'no'}" role="status"><strong>${pick === 0 ? '맞습니다.' : '다시 봅시다.'}</strong> ${pick === 0 ? '' : `정답은 「${rich(it.c[0], false)}」. `}${rich(it.why, false)}</p>`;
     return `<div class="qa" data-qa="${key}"><p class="qt">${rich(it.q, false)}</p>${it.fig ? figureHTML(it.fig, false) : ''}<div class="chips">${opts}</div>${res}</div>`;
   }
   function quizHTML(id) {
     if (!quizLen(id)) return '';
-    return `<section class="sec quiz"><h3>확인 물음</h3>
+    return `<section class="sec quiz" data-quiz="${id}"><h3>확인 물음${quizDone(id) ? DID : ''}</h3>
       <p class="qnote">읽고 나서 뜻을 잡았는지 가볍게 봅니다. 점수는 매기지 않습니다. 틀리면 까닭을 읽고 넘어가면 됩니다.</p>
-      ${QUIZ[id].map((_, k) => quizItemHTML(id, k)).join('')}</section>`;
+      ${QUIZ[id].map((_, k) => quizItemHTML(id, k)).join('')}
+      ${quizDone(id) && !redo.has(id) ? '<p class="redo"><button type="button" class="lk" data-redo="1">지우고 다시 풀기</button></p>' : ''}</section>`;
   }
   function answer(b) {
     const [id, ks, os] = b.dataset.ans.split(':'), k = +ks, o = +os, ch = o === 0 ? '1' : '0', n = quizLen(id);
@@ -287,31 +297,38 @@
     b.closest('.qa').outerHTML = quizItemHTML(id, k);
     const again = document.querySelector(`[data-qa="${id}:${k}"] [aria-pressed="true"]`);
     if (again) again.focus({ preventScroll: true });
+    markDid('.quiz h3', quizDone(id));
     renderToc();
   }
+  // 방금 마쳤으면 제목 옆에 바로 표시한다
+  function markDid(where, done) { const h = $('#view ' + where); if (h && done && !h.querySelector('.did')) h.insertAdjacentHTML('beforeend', DID); }
 
   /* ── 다음 단계: 따라가기. 예제는 steps.js, 혼자 써 보는 문제는 ../solve/ 에 있다 ── */
   const SOLVE = window.SolveLog || null;      // 이 폴더만 떼어 열면 없다. 그때는 따라가기만 보인다
   const isNew = id => !!SOLVE && SOLVE.of(id).some(p => SOLVE.isNew(p.id));
   const NEW = '<span class="new">새 문제</span>';
-  const opened = {};      // 이번에 이 화면에서 연 줄의 수. 기록에는 남기지 않는다
+  const walkDone = id => !STEPS[id] || STEPS[id].every((x, n) => walked[walkKey(id, n)] >= x.steps.length);
+  // 확인 물음을 모두 풀고, 따라가기가 있으면 끝까지 연 개념
+  const allDone = id => quizDone(id) && walkDone(id);
   function stepsHTML(id) {
     const list = STEPS[id] || [], solve = SOLVE ? SOLVE.of(id) : [];
     if (!list.length) return '';
-    return `<section class="sec next"><p class="stage">다음 단계</p><h3>따라가기</h3>
-      ${list.map((x, n) => { const on = opened[id + ':' + n] || 1, end = on >= x.steps.length; return `<div class="walk" data-walk="${id}:${n}">
+    return `<section class="sec next"><p class="stage">다음 단계</p><h3>따라가기${walkDone(id) ? DID : ''}</h3>
+      ${list.map((x, n) => { const key = walkKey(id, n), on = walked[key] || 1, end = on >= x.steps.length; return `<div class="walk" data-walk="${key}">
         <p class="qt">${rich(x.text, false)}</p>${x.fig ? figureHTML(x.fig, false) : ''}
         <ol>${x.steps.map(([txt, fig, name], k) => `<li${k < on ? '' : ' hidden'}><p class="sh"><strong>${name || STAGE[k]}</strong></p><p>${rich(txt, false)}</p>${fig ? figureHTML(fig, true) : ''}</li>`).join('')}</ol>
         <p class="more"${end ? ' hidden' : ''}><button type="button" class="go" data-more="1">다음 줄 보기</button></p>
         ${x.other ? `<details class="other"${end ? '' : ' hidden'}><summary>다른 답이 나왔다면</summary><p>${rich(x.other, false)}</p></details>` : ''}</div>`; }).join('')}
-      ${solve.length ? `<p class="tosolve">하루쯤 뒤에 혼자 해 봅니다. ${solve.map((p, n) => `<a class="chip line" href="../solve/#p/${p.id}">먼저 써 보기${solve.length > 1 ? ' ' + (n + 1) : ''} →</a>${SOLVE.isNew(p.id) ? NEW : ''}`).join(' ')}</p>` : ''}</section>`;
+      ${solve.length ? `<p class="tosolve">하루쯤 뒤에 혼자 해 봅니다. ${solve.map((p, n) => `<a class="chip line" href="../solve/#p/${p.id}">먼저 써 보기${solve.length > 1 ? ' ' + (n + 1) : ''} →</a>${SOLVE.isNew(p.id) ? NEW : SOLVE.done(p.id) ? DID : ''}`).join(' ')}</p>` : ''}</section>`;
   }
   function nextLine(b) {
     const w = b.closest('.walk'), li = w.querySelector('li[hidden]');
     if (li) li.hidden = false;
-    opened[w.dataset.walk] = w.querySelectorAll('li:not([hidden])').length;
+    walked[w.dataset.walk] = Math.max(walked[w.dataset.walk] || 1, w.querySelectorAll('li:not([hidden])').length);
+    store.set('mathwords.walk.v1', walked); pushSoon();
     if (w.querySelector('li[hidden]')) return b.scrollIntoView({ block: 'nearest' });
     b.closest('.more').hidden = true;
+    markDid('.next h3', true); renderToc();
     const o = w.querySelector('.other');
     if (o) { o.hidden = false; o.querySelector('summary').focus({ preventScroll: true }); o.scrollIntoView({ block: 'nearest' }); }
   }
@@ -510,7 +527,7 @@
       const open = filtered || state.open.has(u.id);
       return `<details data-u="${u.id}"${open ? ' open' : ''}><summary><span>${u.name}</span><small>${rows.length}</small></summary><ul>${rows.map(t =>
         `<li><button type="button" class="trow${state.cur === t.id ? ' cur' : ''}" data-read="${t.id}"${state.cur === t.id ? ' aria-current="page"' : ''}>
-          <span>${marks.has(t.id) ? '<span class="star" aria-label="다시 볼 개념">★</span>' : ''}${rich(t.term, false)}</span>${isNew(t.id) ? NEW : ''}${missed(t.id) ? '<span class="ck" aria-label="확인 물음에서 처음에 틀림">△</span>' : ''}${notes.has(t.id) ? '<span class="ck" aria-label="메모 있음">✎</span>' : ''}${seen.has(t.id) ? '<span class="ck" aria-label="열어 봄">✓</span>' : ''}</button></li>`).join('')}</ul></details>`;
+          <span>${marks.has(t.id) ? '<span class="star" aria-label="다시 볼 개념">★</span>' : ''}${rich(t.term, false)}</span>${isNew(t.id) ? NEW : ''}${missed(t.id) ? '<span class="ck" aria-label="확인 물음에서 처음에 틀림">△</span>' : ''}${notes.has(t.id) ? '<span class="ck" aria-label="메모 있음">✎</span>' : ''}${allDone(t.id) ? DID : seen.has(t.id) ? '<span class="ck" aria-label="열어 봄">✓</span>' : ''}</button></li>`).join('')}</ul></details>`;
     }).join('');
     return `<button type="button" class="trow homerow${state.cur ? '' : ' cur'}" data-home="1">첫 화면</button>` +
       (groups || `<p class="empty">${state.onlyMarked && !q ? '표시한 개념이 없습니다. 「다시 볼 개념으로 표시」를 누른 개념과, 확인 물음에서 처음에 틀린 개념이 여기에 모입니다.' : '찾는 말이 없습니다. 다른 말로 찾아보세요.'}</p>`);
@@ -626,7 +643,7 @@
   function applyRoute(h) {
     routeNow = h;
     for (const key in picked) delete picked[key];
-    for (const key in opened) delete opened[key];
+    redo.clear();
     const m = h.match(/^c\/(\w+)$/);
     if (h === 'problems') state.view = 'problems';
     else { state.view = 'read'; state.cur = m && byId[m[1]] ? m[1] : null; }
@@ -655,6 +672,12 @@
     if (b.id === 'close') return closeSheet();
     if (b.dataset.ans) return answer(b);
     if (b.dataset.more) return nextLine(b);
+    if (b.dataset.redo) {
+      const id = b.closest('[data-quiz]').dataset.quiz;
+      redo.add(id); for (let k = 0; k < quizLen(id); k++) delete picked[id + ':' + k];
+      b.closest('[data-quiz]').outerHTML = quizHTML(id);
+      return $('#view .qopt').focus({ preventScroll: true });
+    }
     if (b.dataset.mark) {
       const id = b.dataset.mark;
       marks.has(id) ? marks.delete(id) : marks.set(id, '');
