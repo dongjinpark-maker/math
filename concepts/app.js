@@ -302,7 +302,7 @@
       ${(STEPS[id] || []).map(x => `<div class="walk"><h4>따라가기</h4>
         <p class="qt">${rich(x.text, false)}</p>${x.fig ? figureHTML(x.fig, false) : ''}
         <ol>${x.steps.map(([txt, fig, name, ask], k) => `<li><p class="sh"><strong>${name || STAGE[k][0]}</strong> <span>${ask || STAGE[k][1]}</span></p><p>${rich(txt, false)}</p>${fig ? figureHTML(fig, true) : ''}</li>`).join('')}</ol></div>`).join('')}
-      ${solve.length ? `<div class="tosolve"><p>다 따라갔으면, 하루쯤 뒤에 설명을 덮고 비슷한 문제를 종이에 먼저 써 봅니다.</p>
+      ${solve.length ? `<div class="tosolve"><p>다 따라갔으면, 시간을 둔 다음 설명을 덮고 비슷한 문제를 종이에 먼저 써 봅니다. 하루쯤 뒤가 가장 좋고, 같은 날 하려면 다른 개념을 두세 개 본 다음에 합니다.</p>
         <p>${solve.map((p, n) => `<a class="chip line" href="../solve/#p/${p.id}">먼저 써 보기${solve.length > 1 ? ' ' + (n + 1) : ''} →</a>${SOLVE.isNew(p.id) ? NEW : ''}`).join(' ')}</p></div>` : ''}</section>`;
   }
 
@@ -487,11 +487,11 @@
           <li>그림에 손잡이가 있으면 직접 움직여 봅니다. 무엇이 바뀌고 무엇이 그대로인지 봅니다.</li>
           <li>「숫자로 보기」는 눈으로만 읽지 말고 종이에 따라 써 봅니다.</li>
           <li>다 읽으면 아래쪽의 「확인 물음」을 골라 봅니다. 점수는 없고, 뜻을 잡았는지 스스로 보는 것입니다.</li>
-          ${withSteps.length ? '<li>「다음 단계: 풀이로 옮기기」가 붙은 개념은, 뜻을 잡은 다음에 예제를 한 단계씩 따라갑니다. 하루쯤 뒤에는 「먼저 써 보기」에서 종이에 직접 씁니다.</li>' : ''}
+          ${withSteps.length ? '<li>「다음 단계: 풀이로 옮기기」가 붙은 개념은, 뜻을 잡은 다음에 예제를 한 단계씩 따라갑니다. 그다음 시간을 두고 「먼저 써 보기」에서 종이에 직접 씁니다.</li>' : ''}
           <li>막히면 ☆로 표시해 두고 넘어갑니다. 뒤의 개념을 읽고 돌아오면 풀리는 때가 많습니다.</li>
         </ol>
         <p><button type="button" class="go" data-read="${start}">${last ? `이어 읽기: ${rich(byId[start].term, false)}` : '처음부터 읽기'}</button></p>
-        ${withSteps.length ? `<p class="nexts"><span>다음 단계가 있는 개념</span> ${withSteps.map(t => `<button type="button" class="chip" data-read="${t.id}">${rich(t.term, false)}</button>`).join('')}</p>` : ''}
+        ${withSteps.length ? `<p class="nexts"><span>다음 단계가 있는 단원</span> ${UNITS.map(u => [u, withSteps.filter(t => t.u === u.id)]).filter(([, l]) => l.length).map(([u, l]) => `<button type="button" class="chip" data-read="${(l.find(t => !seen.has(t.id)) || l[0]).id}">${u.name} ${l.length}개</button>`).join('')}</p>` : ''}
         ${SOLVE ? `<p class="nexts"><a class="chip line" href="../solve/">먼저 써 보기 →</a>${SOLVE.news().length ? NEW : ''}</p>` : ''}
       </div>
       ${recordHTML()}

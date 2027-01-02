@@ -197,7 +197,7 @@ html[data-site] .uplink { display: inline-block; }
 .tosolve p { margin: 0; }
 a.chip { text-decoration: none; display: inline-block; }
 .new { background: var(--accent); color: var(--surface); border-radius: 999px; padding: 0 9px; font-size: .74rem; font-weight: 600; line-height: 1.7; white-space: nowrap; }
-.tosolve .new, .nexts .new { margin-left: 6px; }
+.tosolve .new, .nexts .new { margin-left: 6px; color: var(--surface); }
 .trow .new { margin-left: auto; font-size: .7rem; }
 .ck.nx { border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; padding: 0 7px; font-size: .72rem; margin-left: auto; }
 .nexts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px !important; }
