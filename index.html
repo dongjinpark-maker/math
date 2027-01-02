@@ -64,6 +64,12 @@
           <p class="meta" id="solvemeta"></p>
         </a>
       </li>
+      <li id="bank" hidden>
+        <a class="item" rel="noreferrer">
+          <h2>문제 은행</h2>
+          <p>개념을 마친 뒤에 합니다. 종이에 풀고 답을 고릅니다.</p>
+        </a>
+      </li>
     </ul>
   </main>
   <footer>
@@ -111,6 +117,11 @@
     };
     MathSync.watch(note);
     MathSync.ready.then(note);      // 열쇠를 확인하는 일이 먼저 끝났어도 놓치지 않게
+    // 「문제 은행」은 내 자리에 열려 있고 지금 닿을 때만 보인다
+    MathSync.ready.then(function () { return MathSync.app('bank'); }).then(function (at) {
+      if (!at) return;
+      var li = document.getElementById('bank'); li.querySelector('a').href = at; li.hidden = false;
+    });
   }
 </script>
 </body>

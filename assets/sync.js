@@ -18,7 +18,9 @@
    상자에는 글 한 덩이가 들어간다: { v: 1, who: 칸 이름, at: 올린 때, docs: { 자료 이름: 그 자료의 기록 } }
    자료는 MathSync.pull('자료 이름') 으로 받고 MathSync.push('자료 이름', 기록) 으로 올린다. 합치는 일은 자료가 한다.
    올릴 때는 마지막으로 받은 글의 지문(base)을 붙인다. 그사이 다른 기기가 고쳤으면 상자가 받지 않고(409) push 가 'stale' 을 돌려준다.
-   그러면 자료는 다시 받아 합친 뒤 올린다. 그래서 늘 pull 한 다음 push 한다. */
+   그러면 자료는 다시 받아 합친 뒤 올린다. 그래서 늘 pull 한 다음 push 한다.
+
+   내 자리에는 프로그램이 열려 있기도 하다(/u/<이름>/app/<프로그램>/). MathSync.app('프로그램') 이 그 주소를 돌려준다. */
 (function () {
   'use strict';
   var gate = window.MathGate, who = gate && gate.id ? gate.id : '';
@@ -210,6 +212,18 @@
       if (!state.key) return null;
       try { whole = await getWhole(); tell(true); return whole.docs[name] || null; }
       catch (e) { tell(false); return null; }
+    },
+    // 내 자리에 열려 있는 프로그램의 주소. 열려 있지 않거나 닿지 않으면 빈 글
+    app: async function (name) {
+      if (!state.key) return '';
+      try {
+        return await reach(async function (u) {
+          var at = u.slice(0, -SLOT.length) + 'app/' + name + '/', res = await fetch(at, { method: 'HEAD', cache: 'no-store' });
+          if (res.status === 404) return '';
+          if (!res.ok) throw new Error('프로그램 ' + res.status);
+          return at;
+        });
+      } catch (e) { return ''; }
     },
     // 방금 받은 것 가운데 다른 자료의 기록을 본다. 새로 받지 않는다
     peek: function (name) { return (whole && whole.docs[name]) || null; },
