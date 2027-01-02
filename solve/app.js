@@ -7,7 +7,7 @@
   const LIST = LOG.LIST.filter(p => window.SOLVE[p.id]), byId = Object.fromEntries(LIST.map(p => [p.id, p]));
   const view = document.getElementById('view');
   const SAID = { '2': '같은 뜻을 썼다', '1': '다르게 썼다', '0': '못 썼다' }, CHOICE = ['2', '1', '0'];
-  let cur = null, ended = false;           // ended: 이 문제를 이번에 끝까지 견주었다(방금 본 풀이가 머리에 남아 있다)
+  let restOpen = false, cur = null, ended = false;           // ended: 이 문제를 이번에 끝까지 견주었다(방금 본 풀이가 머리에 남아 있다)
   const shown = new Set();                 // 지금 열려 있는 단계
 
   /* ── 보관함과 맞추기 ── */
@@ -47,19 +47,16 @@
     if (!r) return '';
     return LOG.done(id) ? `${r.c}번 씀 · ${parts(r.l, id)}` : r.c > 1 ? '다시 쓰는 중' : '이어서 쓰기';
   }
+  const itemHTML = p => { const st = stateText(p.id);
+    return `<li><a class="item" href="#p/${p.id}"><span class="nm">${esc(p.name)}</span>${LOG.isNew(p.id) ? '<span class="new">새 문제</span>' : ''}${st ? `<small>${st}</small>` : ''}</a></li>`; };
+  const unitsHTML = list => [...new Set(list.map(p => p.unit))].map(u => `<section><h2 class="unit">${esc(u)}</h2><ul class="list">${list.filter(p => p.unit === u).map(itemHTML).join('')}</ul></section>`).join('');
   function listHTML() {
-    const units = [...new Set(LIST.map(p => p.unit))];
+    const ready = LIST.filter(p => LOG.hasRead(p.concept) || LOG.get(p.id)), rest = LIST.filter(p => !ready.includes(p));      // 읽은 개념의 문제만 먼저 보인다
     return `<section class="how">
-        <p>문제를 많이 푸는 곳이 아니라, 읽은 뜻을 내 손으로 적어 보는 곳입니다. 뜻이 아직 흐리면 개념을 먼저 다시 읽습니다. 개념 설명을 덮고 종이에 먼저 씁니다. 「따라가기」를 읽고 하루쯤 지난 뒤가 가장 좋습니다. 같은 날 하려면 다른 개념을 두세 개 본 다음에 합니다.</p>
-        <ol><li>문제를 열고, 답이 나오기 전에 쓴 식까지 종이에 남깁니다.</li>
-        <li>다 썼거나 막히면 한 단계씩 열어 견줍니다.</li>
-        <li>단계마다 같은 뜻을 썼는지, 다르게 썼는지, 못 썼는지 고릅니다. 점수는 매기지 않습니다.</li></ol>
+        <p>읽은 다음 날, 설명을 덮고 종이에 먼저 씁니다.<br>그다음 한 단계씩 열어 견줍니다. 점수는 매기지 않습니다.</p>
       </section>
-      ${units.map(u => `<section><h2 class="unit">${esc(u)}</h2><ul class="list">${LIST.filter(p => p.unit === u).map(p => {
-        const st = stateText(p.id);
-        return `<li><a class="item" href="#p/${p.id}"><span class="nm">${esc(p.name)}</span>${LOG.isNew(p.id) ? '<span class="new">새 문제</span>' : ''}${st ? `<small>${st}</small>` : ''}</a>
-          ${LOG.hasRead(p.concept) ? '' : `<p class="first">아직 열어 보지 않은 개념입니다. <a href="../concepts/#c/${p.concept}">개념 먼저 읽기</a></p>`}</li>`;
-      }).join('')}</ul></section>`).join('')}
+      ${ready.length ? unitsHTML(ready) : '<p class="how">개념을 읽으면 그 개념의 문제가 여기에 나옵니다. <a href="../concepts/">개념 읽으러 가기</a></p>'}
+      ${rest.length ? `<details class="rest"${restOpen ? ' open' : ''}><summary>아직 읽지 않은 개념의 문제 ${rest.length}개</summary>${unitsHTML(rest)}</details>` : ''}
       <p class="foot">${GATE && GATE.label && WHO !== GATE.legacyOwner ? `지금 ${esc(GATE.label)} 칸입니다. ` : ''}문제를 연 때와 고른 것이 기록에 남습니다.${SYNC && SYNC.state.on ? ' 기록은 자동으로 보관되고, 이 자료를 고치는 데 쓰입니다.' : ' 기록은 이 브라우저에만 있습니다.'}</p>`;
   }
 
@@ -71,7 +68,7 @@
       ${on ? `<div class="body"><p>${rich(x.text)}</p>${x.fig ? figure(x.fig, true) : ''}</div>` : ''}
       <div class="row">${on && locked ? `<span class="said">${SAID[said]}</span>` : on ? CHOICE.map(v => `<button type="button" class="pick" data-say="${v}" aria-pressed="${said === v}">${SAID[v]}</button>`).join('')
         : `<button type="button" class="line" data-show="${k}">${said === '-' ? '열어서 견주기' : '다시 보기'}</button>${said === '-' ? '' : `<span class="said">${SAID[said]}</span>`}`}</div>
-      ${on && last && q.other ? `<div class="other"><p><strong>다른 답이 나왔을 때</strong> ${rich(q.other)}</p></div>` : ''}</li>`;
+      ${on && last && q.other ? `<details class="other"><summary>다른 답이 나왔다면</summary><p>${rich(q.other)}</p></details>` : ''}</li>`;
   }
   function endHTML(p, r) {
     const d = which(r.l, p.id, '1'), n = which(r.l, p.id, '0'), alone = r.l[0] === '2';
@@ -89,10 +86,9 @@
       <p class="eyebrow">${esc(p.unit)} · ${esc(p.name)}</p>
       <p class="qt">${rich(q.text)}</p>
       ${q.fig ? figure(q.fig, false) : ''}
-      ${r.l[0] === '-' ? `<p class="note">종이에 먼저 풀어 봅니다. 기호가 무엇을 묻는지 한 줄 적고, 답이 나오기 전에 쓴 식도 남겨 둡니다. 막히면 거기까지만 써도 됩니다.</p>
-        <p class="row"><button type="button" class="go" data-begin="2">다 썼다</button><button type="button" class="line" data-begin="0">막혔다</button></p>
-        <p class="note">어느 쪽을 눌러도 한 단계씩 견주어 봅니다.</p>`
-      : `<p class="note">단계를 열어, 그 단계의 물음을 보기 전에 종이에 써 둔 것과 견줍니다. 말이나 푸는 방법이 달라도 뜻이 같으면 「같은 뜻을 썼다」, 썼지만 뜻이나 값이 다르면 「다르게 썼다」, 비어 있거나 쓰다가 멈췄으면 「못 썼다」입니다. 그 단계의 물음이나 풀이를 보고 고친 것은 넣지 않습니다.${r.l[0] === '0' ? ' 열어 본 단계에서 길이 보이면, 고르기 전에 종이에 이어서 씁니다.' : ''}</p>
+      ${r.l[0] === '-' ? `<p class="note">종이에 먼저 풀어 봅니다. 막히면 거기까지만 써도 됩니다.</p>
+        <p class="row"><button type="button" class="go" data-begin="2">다 썼다</button><button type="button" class="line" data-begin="0">막혔다</button></p>`
+      : `<p class="note">종이에 쓴 것과 견주어 하나를 고릅니다. 말이 달라도 뜻이 같으면 됩니다. 풀이를 보고 고친 것은 치지 않습니다.${r.l[0] === '0' ? ' 길이 보이면 종이에 이어서 씁니다.' : ''}</p>
         <ol class="steps">${q.steps.slice(0, last + 1).map((_, k) => stepHTML(q, k, said[k], upto < 0 && !ended)).join('')}</ol>${upto < 0 ? endHTML(p, r) : ''}`}
       <p class="back"><a href="../concepts/#c/${p.concept}">「${esc(p.name)}」 개념 다시 읽기</a></p>
     </article>`;
@@ -123,6 +119,7 @@
       render(); focus(`[data-k="${k}"] [data-say="${b.dataset.say}"]`);
     }
   });
+  view.addEventListener('toggle', e => { if (e.target.className === 'rest') restOpen = e.target.open; }, true);
   addEventListener('hashchange', route);
   route();
   LOG.watch(() => { if (!cur) render(); });

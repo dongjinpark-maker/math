@@ -123,10 +123,9 @@ html[data-site] .uplink { display: inline-block; }
 /* 첫 화면 */
 .home { display: flex; flex-direction: column; gap: 16px; }
 .howto { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; }
-.howto h2, .uh { font-family: var(--font-display); font-size: 1.2rem; }
-.howto ol { margin: 10px 0 14px; padding-left: 1.3em; max-width: 40em; }
-.howto li { margin: 4px 0; }
+.uh { font-family: var(--font-display); font-size: 1.2rem; }
 .howto p { margin: 0; }
+.howto p + p { margin-top: 14px; }
 .go { border: 1px solid var(--accent); background: var(--accent); color: var(--surface); border-radius: 8px; padding: 8px 18px; font-weight: 600; }
 .uh { margin-top: 6px; }
 .ucards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
@@ -181,10 +180,8 @@ html[data-site] .uplink { display: inline-block; }
 .next { border-top: 2px solid var(--accent); margin-top: 24px; }
 .next .stage { align-self: flex-start; background: var(--accent); color: var(--surface); border-radius: 999px; padding: 1px 12px; font-size: .82rem; font-weight: 600; }
 .next h3 { font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; color: var(--ink); letter-spacing: 0; }
-.next .qnote { color: var(--muted); font-size: .9rem; }
 .walk { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; max-width: 42em; }
 .walk > * { margin: 0; }
-.walk h4 { margin: 0; font-size: .95rem; color: var(--accent); }
 .walk .qt { font-weight: 600; line-height: 1.9; }
 .walk .figbox { max-width: 340px; }
 .walk ol { list-style: none; counter-reset: st; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -192,16 +189,14 @@ html[data-site] .uplink { display: inline-block; }
 .walk li p { margin: 0; line-height: 1.95; }
 .walk li .figbox { margin-top: 8px; }
 .walk .sh::before { content: counter(st) ". "; font-weight: 600; }
-.walk .sh span { color: var(--muted); font-size: .9rem; margin-left: 6px; }
-.tosolve { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
-.tosolve p { margin: 0; }
+.walk [hidden] { display: none; }
+.other summary { cursor: pointer; color: var(--muted); font-size: .92rem; }
+.other p { margin: 8px 0 0; line-height: 1.95; font-size: .95rem; }
+.tosolve { margin: 4px 0 0; color: var(--muted); font-size: .95rem; }
 a.chip { text-decoration: none; display: inline-block; }
 .new { background: var(--accent); color: var(--surface); border-radius: 999px; padding: 0 9px; font-size: .74rem; font-weight: 600; line-height: 1.7; white-space: nowrap; }
-.tosolve .new, .nexts .new { margin-left: 6px; color: var(--surface); }
+.tosolve .new { margin-left: 6px; color: var(--surface); }
 .trow .new { margin-left: auto; font-size: .7rem; }
-.ck.nx { border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; padding: 0 7px; font-size: .72rem; margin-left: auto; }
-.nexts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px !important; }
-.nexts > span { color: var(--muted); font-size: .9rem; }
 .qopt { padding: 6px 14px; text-align: left; border-radius: 12px; }
 .qopt.ok { border-color: #2a8f5b; box-shadow: inset 0 0 0 1px #2a8f5b; }
 .qopt.no { border-color: var(--warn); color: var(--warn); }
@@ -220,9 +215,13 @@ a.chip { text-decoration: none; display: inline-block; }
 .ck + .ck { margin-left: -4px; }
 
 /* 내 기록 */
-.record { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px 26px; display: flex; flex-direction: column; gap: 8px; }
-.record > * { margin: 0; }
-.record h2 { font-family: var(--font-display); font-size: 1.2rem; }
+.record { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 26px; }
+.record summary { cursor: pointer; font-weight: 600; }
+.record summary small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.rbody { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.rbody > * { margin: 0; }
+/* 개념을 읽는 동안 */
+.reading .tabs, .reading .top p { display: none; }
 .rsum { font-variant-numeric: tabular-nums; }
 .rlist { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .rlist li { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--line); }

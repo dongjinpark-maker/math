@@ -228,7 +228,7 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
   }
 
-  const state = { view: 'read', cur: null, card: null, unit: 'all', q: '', onlyMarked: false, open: new Set(['base']) };
+  const state = { view: 'read', cur: null, card: null, unit: 'all', q: '', onlyMarked: false, rec: false, open: new Set(['base']) };
   let pendingProblem = null;
   const termProblems = {};
   PROBLEMS.forEach((p, i) => {
@@ -290,20 +290,30 @@
     renderToc();
   }
 
-  /* ── 다음 단계: 풀이로 옮기기. 따라가는 예제는 steps.js, 혼자 써 보는 문제는 ../solve/ 에 있다 ── */
+  /* ── 다음 단계: 따라가기. 예제는 steps.js, 혼자 써 보는 문제는 ../solve/ 에 있다 ── */
   const SOLVE = window.SolveLog || null;      // 이 폴더만 떼어 열면 없다. 그때는 따라가기만 보인다
   const isNew = id => !!SOLVE && SOLVE.of(id).some(p => SOLVE.isNew(p.id));
   const NEW = '<span class="new">새 문제</span>';
+  const opened = {};      // 이번에 이 화면에서 연 줄의 수. 기록에는 남기지 않는다
   function stepsHTML(id) {
-    const solve = SOLVE ? SOLVE.of(id) : [];
-    if (!STEPS[id] && !solve.length) return '';
-    return `<section class="sec next"><p class="stage">다음 단계</p><h3>풀이로 옮기기</h3>
-      <p class="qnote">확인 물음까지는 뜻을 보는 단계였습니다. 여기서는 그 뜻이 문제 풀이의 첫 줄로 바뀌는 모습을 따라갑니다. 뜻이 아직 흐리면 위를 다시 읽고 와도 됩니다.</p>
-      ${(STEPS[id] || []).map(x => `<div class="walk"><h4>따라가기</h4>
+    const list = STEPS[id] || [], solve = SOLVE ? SOLVE.of(id) : [];
+    if (!list.length) return '';
+    return `<section class="sec next"><p class="stage">다음 단계</p><h3>따라가기</h3>
+      ${list.map((x, n) => { const on = opened[id + ':' + n] || 1, end = on >= x.steps.length; return `<div class="walk" data-walk="${id}:${n}">
         <p class="qt">${rich(x.text, false)}</p>${x.fig ? figureHTML(x.fig, false) : ''}
-        <ol>${x.steps.map(([txt, fig, name, ask], k) => `<li><p class="sh"><strong>${name || STAGE[k][0]}</strong> <span>${ask || STAGE[k][1]}</span></p><p>${rich(txt, false)}</p>${fig ? figureHTML(fig, true) : ''}</li>`).join('')}</ol></div>`).join('')}
-      ${solve.length ? `<div class="tosolve"><p>다 따라갔으면, 시간을 둔 다음 설명을 덮고 비슷한 문제를 종이에 먼저 써 봅니다. 하루쯤 뒤가 가장 좋고, 같은 날 하려면 다른 개념을 두세 개 본 다음에 합니다.</p>
-        <p>${solve.map((p, n) => `<a class="chip line" href="../solve/#p/${p.id}">먼저 써 보기${solve.length > 1 ? ' ' + (n + 1) : ''} →</a>${SOLVE.isNew(p.id) ? NEW : ''}`).join(' ')}</p></div>` : ''}</section>`;
+        <ol>${x.steps.map(([txt, fig, name], k) => `<li${k < on ? '' : ' hidden'}><p class="sh"><strong>${name || STAGE[k]}</strong></p><p>${rich(txt, false)}</p>${fig ? figureHTML(fig, true) : ''}</li>`).join('')}</ol>
+        <p class="more"${end ? ' hidden' : ''}><button type="button" class="go" data-more="1">다음 줄 보기</button></p>
+        ${x.other ? `<details class="other"${end ? '' : ' hidden'}><summary>다른 답이 나왔다면</summary><p>${rich(x.other, false)}</p></details>` : ''}</div>`; }).join('')}
+      ${solve.length ? `<p class="tosolve">하루쯤 뒤에 혼자 해 봅니다. ${solve.map((p, n) => `<a class="chip line" href="../solve/#p/${p.id}">먼저 써 보기${solve.length > 1 ? ' ' + (n + 1) : ''} →</a>${SOLVE.isNew(p.id) ? NEW : ''}`).join(' ')}</p>` : ''}</section>`;
+  }
+  function nextLine(b) {
+    const w = b.closest('.walk'), li = w.querySelector('li[hidden]');
+    if (li) li.hidden = false;
+    opened[w.dataset.walk] = w.querySelectorAll('li:not([hidden])').length;
+    if (w.querySelector('li[hidden]')) return b.scrollIntoView({ block: 'nearest' });
+    b.closest('.more').hidden = true;
+    const o = w.querySelector('.other');
+    if (o) { o.hidden = false; o.querySelector('summary').focus({ preventScroll: true }); o.scrollIntoView({ block: 'nearest' }); }
   }
 
   /* ── 다시 볼 개념 표시와, 어디가 걸리는지 고르기 ── */
@@ -386,16 +396,16 @@
   function recordHTML() {
     const ms = ORDER.filter(t => marks.has(t.id)), rows = ORDER.filter(t => marks.has(t.id) || notes.has(t.id) || missed(t.id));
     const blind = ORDER.filter(t => missed(t.id) && !marks.has(t.id)).length;
-    return `<div class="record">
-      <h2>내 기록${GATE && GATE.label && WHO !== GATE.legacyOwner ? ' · ' + GATE.label : ''}</h2>
+    return `${SYNC && SYNC.state.other ? `<p class="rnote" id="othernote" role="alert">${OTHER}</p>` : ''}<details class="record" data-rec="1"${state.rec ? ' open' : ''}>
+      <summary>내 기록${GATE && GATE.label && WHO !== GATE.legacyOwner ? ' · ' + GATE.label : ''}${ms.length ? ` <small>다시 볼 개념 ${ms.length}개</small>` : ''}</summary>
+      <div class="rbody">
       <p class="rsum">열어 본 개념 ${seen.size} / ${TERMS.length} · 다시 볼 개념 ${ms.length}개 · 메모 ${notes.size}개 · 확인 물음 ${qCount('01')} / ${QTOTAL}</p>
       ${rows.length ? `<ul class="rlist">${rows.map(t => `<li><button type="button" class="lk" data-read="${t.id}">${rich(t.term, false)}</button><span>${unitName[t.u]}${marks.has(t.id) ? ' · ★' + (marks.get(t.id) ? ' ' + reasonName[marks.get(t.id)] : ' 다시 볼 개념') : ''}${missed(t.id) ? ' · △ 확인 물음에서 처음에 틀림' : ''}</span>${notes.has(t.id) ? `<p class="rmemo">${esc(notes.get(t.id).trim())}</p>` : ''}</li>`).join('')}</ul>` : ''}
       ${blind ? `<p class="rnote">★ 없이 △만 있는 개념이 ${blind}개 있습니다. 안다고 느꼈지만 확인 물음에서 처음에 틀린 곳입니다. 먼저 다시 읽어 볼 만합니다.</p>` : ''}
-      ${SYNC && SYNC.state.other ? `<p class="rnote" id="othernote" role="alert">${OTHER}</p>` : ''}
       <p class="rnote" id="syncline" role="status">${syncLine()}</p>
       <p class="rbtn">${SYNC && SYNC.state.key ? '<button type="button" id="savenow">지금 보관</button>' : ''}<button type="button" id="exp">기록 내보내기</button><button type="button" id="imp">기록 가져오기</button>${SYNC ? `<button type="button" id="conn">${SYNC.state.on ? '자동 보관 끄기' : '자동 보관 켜기'}</button>${SYNC.state.key && !SYNC.state.on ? '<button type="button" id="delkey">보관 링크 지우기</button>' : ''}` : ''}<span id="savemsg" role="status"></span></p>
-      <div id="io" hidden></div>
-    </div>`;
+      <div id="io" hidden></div></div>
+    </details>`;
   }
   function showExport() {
     const io = $('#io');
@@ -471,7 +481,7 @@
 
   /* ── 개념 읽기: 첫 화면 ── */
   function homeHTML() {
-    const start = last || ORDER[0].id, withSteps = ORDER.filter(t => STEPS[t.id]);
+    const start = last || ORDER[0].id;
     const cards = UNITS.map(u => {
       const list = unitTerms[u.id], n = list.filter(t => seen.has(t.id)).length;
       const to = (list.find(t => !seen.has(t.id)) || list[0]).id;
@@ -481,22 +491,12 @@
     }).join('');
     return `<section class="home">
       <div class="howto">
-        <h2>읽는 법</h2>
-        <ol>
-          <li>한 번에 개념 하나씩, 위에서부터 차례로 읽습니다. 앞의 개념이 뒤의 개념을 받칩니다.</li>
-          <li>그림에 손잡이가 있으면 직접 움직여 봅니다. 무엇이 바뀌고 무엇이 그대로인지 봅니다.</li>
-          <li>「숫자로 보기」는 눈으로만 읽지 말고 종이에 따라 써 봅니다.</li>
-          <li>다 읽으면 아래쪽의 「확인 물음」을 골라 봅니다. 점수는 없고, 뜻을 잡았는지 스스로 보는 것입니다.</li>
-          ${withSteps.length ? '<li>「다음 단계: 풀이로 옮기기」가 붙은 개념은, 뜻을 잡은 다음에 예제를 한 단계씩 따라갑니다. 그다음 시간을 두고 「먼저 써 보기」에서 종이에 직접 씁니다.</li>' : ''}
-          <li>막히면 ☆로 표시해 두고 넘어갑니다. 뒤의 개념을 읽고 돌아오면 풀리는 때가 많습니다.</li>
-        </ol>
+        <p>위에서부터 하나씩 읽고, 물음에 답한 뒤 「다음」을 누릅니다.<br>막히면 「다시 볼 개념으로 표시」를 누르고 넘어갑니다.</p>
         <p><button type="button" class="go" data-read="${start}">${last ? `이어 읽기: ${rich(byId[start].term, false)}` : '처음부터 읽기'}</button></p>
-        ${withSteps.length ? `<p class="nexts"><span>다음 단계가 있는 단원</span> ${UNITS.map(u => [u, withSteps.filter(t => t.u === u.id)]).filter(([, l]) => l.length).map(([u, l]) => `<button type="button" class="chip" data-read="${(l.find(t => !seen.has(t.id)) || l[0]).id}">${u.name} ${l.length}개</button>`).join('')}</p>` : ''}
-        ${SOLVE ? `<p class="nexts"><a class="chip line" href="../solve/">먼저 써 보기 →</a>${SOLVE.news().length ? NEW : ''}</p>` : ''}
       </div>
-      ${recordHTML()}
-      <h2 class="uh">단원 ${UNITS.length}개, 개념 ${TERMS.length}개</h2>
+      <h2 class="uh">단원</h2>
       <div class="ucards">${cards}</div>
+      ${recordHTML()}
     </section>`;
   }
 
@@ -510,9 +510,9 @@
       const open = filtered || state.open.has(u.id);
       return `<details data-u="${u.id}"${open ? ' open' : ''}><summary><span>${u.name}</span><small>${rows.length}</small></summary><ul>${rows.map(t =>
         `<li><button type="button" class="trow${state.cur === t.id ? ' cur' : ''}" data-read="${t.id}"${state.cur === t.id ? ' aria-current="page"' : ''}>
-          <span>${marks.has(t.id) ? '<span class="star" aria-label="다시 볼 개념">★</span>' : ''}${rich(t.term, false)}</span>${isNew(t.id) ? NEW : STEPS[t.id] ? '<span class="ck nx">다음 단계</span>' : ''}${missed(t.id) ? '<span class="ck" aria-label="확인 물음에서 처음에 틀림">△</span>' : ''}${notes.has(t.id) ? '<span class="ck" aria-label="메모 있음">✎</span>' : ''}${seen.has(t.id) ? '<span class="ck" aria-label="열어 봄">✓</span>' : ''}</button></li>`).join('')}</ul></details>`;
+          <span>${marks.has(t.id) ? '<span class="star" aria-label="다시 볼 개념">★</span>' : ''}${rich(t.term, false)}</span>${isNew(t.id) ? NEW : ''}${missed(t.id) ? '<span class="ck" aria-label="확인 물음에서 처음에 틀림">△</span>' : ''}${notes.has(t.id) ? '<span class="ck" aria-label="메모 있음">✎</span>' : ''}${seen.has(t.id) ? '<span class="ck" aria-label="열어 봄">✓</span>' : ''}</button></li>`).join('')}</ul></details>`;
     }).join('');
-    return `<button type="button" class="trow homerow${state.cur ? '' : ' cur'}" data-home="1">읽는 법과 단원 한눈에</button>` +
+    return `<button type="button" class="trow homerow${state.cur ? '' : ' cur'}" data-home="1">첫 화면</button>` +
       (groups || `<p class="empty">${state.onlyMarked && !q ? '표시한 개념이 없습니다. 「다시 볼 개념으로 표시」를 누른 개념과, 확인 물음에서 처음에 틀린 개념이 여기에 모입니다.' : '찾는 말이 없습니다. 다른 말로 찾아보세요.'}</p>`);
   }
   function renderToc() {
@@ -520,6 +520,7 @@
     $('#only').setAttribute('aria-pressed', state.onlyMarked);
   }
   document.addEventListener('toggle', e => {
+    if (e.target.dataset && e.target.dataset.rec) { state.rec = e.target.open; return; }
     const u = e.target.dataset && e.target.dataset.u;
     if (!u || state.q.trim() || state.onlyMarked) return;
     e.target.open ? state.open.add(u) : state.open.delete(u);
@@ -563,6 +564,7 @@
   function render(scroll) {
     const read = state.view === 'read';
     document.body.dataset.view = state.view;
+    document.body.classList.toggle('reading', read && !!byId[state.cur]);      // 개념을 읽는 동안에는 위쪽을 한 줄로 줄인다
     document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-selected', b.dataset.view === state.view));
     $('#units').hidden = read;
     $('#readbar').hidden = !read;
@@ -624,6 +626,7 @@
   function applyRoute(h) {
     routeNow = h;
     for (const key in picked) delete picked[key];
+    for (const key in opened) delete opened[key];
     const m = h.match(/^c\/(\w+)$/);
     if (h === 'problems') state.view = 'problems';
     else { state.view = 'read'; state.cur = m && byId[m[1]] ? m[1] : null; }
@@ -651,6 +654,7 @@
     if (b.id === 'opentoc') return openSheet();
     if (b.id === 'close') return closeSheet();
     if (b.dataset.ans) return answer(b);
+    if (b.dataset.more) return nextLine(b);
     if (b.dataset.mark) {
       const id = b.dataset.mark;
       marks.has(id) ? marks.delete(id) : marks.set(id, '');
