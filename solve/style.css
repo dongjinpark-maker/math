@@ -1,0 +1,83 @@
+/* 먼저 써 보기. 색과 글꼴은 concepts/와 같다. 문제 하나만 한가운데에 두고, 다른 것은 눈에 띄지 않게 한다. */
+:root {
+  --paper: #f3f5f2; --surface: #ffffff; --ink: #1b2431; --muted: #5a6677; --line: #d5dbe1; --accent: #0b5cad;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-display: "Noto Serif KR", "Nanum Myeongjo", "Batang", serif;
+  --font-math: "STIX Two Text", "Cambria Math", "Times New Roman", serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --paper: #12161c; --surface: #1a2029; --ink: #e6eaf0; --muted: #9ba7b6; --line: #2d3743; --accent: #84b9f6; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 0 16px 120px; }
+.top { padding: 28px 0 16px; }
+.uplink { display: none; color: var(--muted); font-size: .9rem; text-decoration: none; }
+.uplink:hover { color: var(--accent); }
+html[data-site] .uplink { display: inline-block; }
+.top h1 { margin: 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.3; }
+.top h1 a { color: inherit; text-decoration: none; }
+#view { display: flex; flex-direction: column; gap: 18px; }
+
+/* 목록 */
+.how p, .how ol { margin: 0; }
+.how ol { padding-left: 1.3em; margin-top: 8px; color: var(--muted); }
+.unit { margin: 0 0 8px; font-family: var(--font-display); font-size: 1.15rem; }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.item { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; color: inherit; text-decoration: none; }
+.item:hover { border-color: var(--accent); }
+.item .nm { font-weight: 600; font-size: 1.08rem; }
+.item small { flex-basis: 100%; color: var(--muted); font-size: .9rem; }
+.new { background: var(--accent); color: var(--surface); border-radius: 999px; padding: 0 10px; font-size: .8rem; font-weight: 600; }
+.first { margin: 4px 0 0 18px; font-size: .9rem; color: var(--muted); }
+.foot { margin: 0; color: var(--muted); font-size: .88rem; }
+
+/* 문제 하나 */
+.prob { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; display: flex; flex-direction: column; gap: 14px; }
+.prob p { margin: 0; }
+.eyebrow { font-size: .85rem; color: var(--muted); }
+.qt { font-size: 1.12rem; font-weight: 600; line-height: 2; }
+.note, .mut, .back { color: var(--muted); font-size: .92rem; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.go { border: 1px solid var(--accent); background: var(--accent); color: var(--surface); border-radius: 8px; padding: 9px 18px; font-weight: 600; }
+.line { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 6px 14px; color: var(--ink); text-decoration: none; }
+.line:hover, .pick:hover { border-color: var(--accent); }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.steps li { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.sh span { color: var(--muted); font-size: .92rem; margin-left: 4px; }
+.body { display: flex; flex-direction: column; gap: 8px; }
+.body p { line-height: 2; }
+.pick { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 6px 16px; }
+.pick[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+.other { border-left: 3px solid var(--line); padding-left: 14px; font-size: .95rem; }
+.other p { line-height: 1.95; }
+.said { color: var(--muted); font-size: .92rem; }
+.end { border-top: 2px solid var(--accent); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+
+/* 그림과 수식: concepts/style.css와 같다 */
+.figbox { margin: 0; display: flex; flex-direction: column; gap: 6px; max-width: 360px; }
+.figsvg { overflow-x: auto; }
+.fig { display: block; width: 100%; height: auto; }
+.fig .ax { stroke: var(--muted); stroke-width: 1; fill: none; }
+.fig .c1 { stroke: var(--accent); stroke-width: 2.2; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.fig .dash { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; fill: none; }
+.fig .pt { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; }
+.fig .po { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+.fig .ft { font-family: var(--font-body); font-size: 11.5px; fill: var(--ink); stroke: none; }
+.fig .am { text-anchor: middle; } .fig .ae { text-anchor: end; } .fig .al { text-anchor: start; }
+figcaption { font-size: .95rem; background: var(--paper); border-radius: 6px; padding: 6px 10px; }
+.m { font-family: var(--font-math); font-size: 1.1em; white-space: nowrap; line-height: 1; }
+.m i { font-style: italic; }
+.m sup, .m sub { font-size: .72em; line-height: 0; }
+.fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: .86em; margin: 0 2px; line-height: 1.25; }
+.fr > span:first-child { border-bottom: 1px solid currentColor; padding: 0 3px 1px; }
+.fr > span:last-child { padding: 1px 3px 0; }
+.op { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px 0 1px; line-height: 1.1; }
+.op .ohi, .op .olo { font-size: .66em; min-height: .5em; }
+.op .osym { font-size: 1.35em; line-height: 1; }
+.op .osym.word { font-size: 1em; }
+@media (max-width: 480px) { .prob { padding: 18px 16px; } }

@@ -7,6 +7,7 @@
 <title>수학 공부 자료</title>
 <script src="assets/gate.js"></script>
 <script src="assets/sync.js"></script>
+<script src="assets/solvelog.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@700&display=swap" rel="stylesheet">
@@ -33,6 +34,7 @@
   .item h2 { margin: 0; font-size: 1.2rem; line-height: 1.4; color: var(--accent); }
   .item p { margin: 6px 0 0; }
   .item .meta { color: var(--muted); font-size: .9rem; }
+  .new { background: var(--accent); color: var(--surface); border-radius: 999px; padding: 1px 10px; font-family: var(--font-body); font-size: .8rem; font-weight: 600; white-space: nowrap; vertical-align: middle; }
   footer { margin-top: 28px; color: var(--muted); font-size: .9rem; }
   footer p { margin: 0 0 6px; }
   footer button { font: inherit; color: var(--muted); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
@@ -52,7 +54,14 @@
         <a class="item" href="concepts/">
           <h2>뜻부터 읽는 수학 개념</h2>
           <p>바탕 개념을 하나씩, 뜻과 그림과 숫자로 풀어 읽습니다. 공식을 외우기 전에 왜 그런지부터 봅니다.</p>
-          <p class="meta">개념 127개 · 그림 56종 · 확인 물음 245개 · 예제 30개</p>
+          <p class="meta">개념 127개 · 그림 60종 · 확인 물음 248개 · 예제 30개</p>
+        </a>
+      </li>
+      <li>
+        <a class="item" href="solve/">
+          <h2>먼저 써 보기 <span class="new" id="newtag" hidden>새 문제</span></h2>
+          <p>개념을 읽고 하루쯤 뒤에, 설명을 덮고 문제를 종이에 먼저 씁니다. 그다음 한 단계씩 열어 견줍니다.</p>
+          <p class="meta" id="solvemeta"></p>
         </a>
       </li>
     </ul>
@@ -68,6 +77,17 @@
 </div>
 <script>
   document.getElementById('relock').addEventListener('click', function () { if (window.MathGate) MathGate.lock(); });
+  // 새로 더한 문제가 있으면 무엇인지 적고, 없으면 몇 개가 있는지만 적는다
+  function showNew() {
+    if (!window.SolveLog) return;
+    var news = SolveLog.news();
+    document.getElementById('newtag').hidden = !news.length;
+    document.getElementById('solvemeta').textContent = '문제 ' + SolveLog.LIST.length + '개' + (news.length ? ' · 새 문제: ' + news.slice(0, 3).map(function (p) { return '「' + p.name + '」'; }).join(', ') + (news.length > 3 ? ' 외 ' + (news.length - 3) + '개' : '') : '');
+  }
+  showNew();
+  if (window.SolveLog) { SolveLog.watchNew(); SolveLog.watch(showNew); }
+  // 다른 기기에서 이미 연 문제는 「새 문제」 표시를 지운다
+  if (window.MathSync && window.SolveLog) MathSync.ready.then(function () { return MathSync.state.on ? MathSync.pull('solve') : null; }).then(function (far) { if (far) SolveLog.merge(far); showNew(); });
   if (window.MathGate && MathGate.id) {
     var others = MathGate.others(), box = document.getElementById('switch');
     // 번호를 함께 쓰는 칸 가운데 먼저 적힌 것(legacyOwner)이 아니면 어느 칸인지 알린다

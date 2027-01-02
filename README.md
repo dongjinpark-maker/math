@@ -4,14 +4,16 @@
 
 - 들머리: https://dongjinpark-maker.github.io/math/
 - 뜻부터 읽는 수학 개념: https://dongjinpark-maker.github.io/math/concepts/
+- 먼저 써 보기: https://dongjinpark-maker.github.io/math/solve/
 
 ## 폴더
 
 | 자리 | 내용 |
 |---|---|
 | `index.html` | 들머리. 자료 목록이다. 자료를 더하면 여기에 한 줄을 더한다 |
-| `assets/` | 모든 자료가 함께 쓰는 것. 번호 확인(`gate.js`)과 보관함에 기록 맞추기(`sync.js`) |
+| `assets/` | 모든 자료가 함께 쓰는 것. 번호 확인(`gate.js`), 보관함에 기록 맞추기(`sync.js`), 「먼저 써 보기」의 목록과 기록과 「새 문제」 표시(`solvelog.js`) |
 | `concepts/` | 「뜻부터 읽는 수학 개념」. 개념 127개를 하나씩 풀어 읽는다. 안내는 [concepts/README.md](concepts/README.md) |
+| `solve/` | 「먼저 써 보기」. 개념을 읽은 뒤에 문제를 종이에 먼저 쓰고 한 단계씩 견준다. 안내는 [solve/README.md](solve/README.md) |
 | `.nojekyll` | GitHub Pages가 파일을 손대지 않고 그대로 내보내게 한다 |
 
 ## 자료를 더할 때
@@ -19,7 +21,7 @@
 1. 자료 하나에 폴더 하나를 만든다. 이름은 영문 소문자로 짧게 쓴다(보기: `practice/`, `graphs/`). 주소가 곧 폴더 이름이다.
 2. 폴더 안에 `index.html`과 그 자료만 쓰는 파일을 모두 넣는다. 다른 자료의 폴더에 있는 파일을 끌어다 쓰지 않는다. 그래야 폴더 하나만 떼어 옮겨도 돈다.
 3. 함께 쓰는 것은 `assets/`에만 둔다. 페이지의 `<head>`에서 다른 스크립트보다 먼저 `<script src="../assets/gate.js"></script>`를 부른다.
-4. 브라우저 저장소(localStorage)의 이름은 자료마다 앞말을 달리하고, 그 뒤에 칸 이름을 넣는다. `concepts/`는 `mathwords.<칸 이름>.`을 쓴다. 같은 주소 아래의 자료들은 저장소를 함께 쓰므로 앞말이 겹치면 기록이 섞인다.
+4. 브라우저 저장소(localStorage)의 이름은 자료마다 앞말을 달리하고, 그 뒤에 칸 이름을 넣는다. `concepts/`는 `mathwords.<칸 이름>.`을, `solve/`는 `mathsolve.<칸 이름>.`을 쓴다. 같은 주소 아래의 자료들은 저장소를 함께 쓰므로 앞말이 겹치면 기록이 섞인다.
 5. 들머리 `index.html`의 목록에 한 줄을 더한다.
 6. 경로는 모두 상대 경로로 쓴다. 저장소 이름이나 주소가 바뀌어도 고칠 것이 없다.
 

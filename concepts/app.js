@@ -177,13 +177,15 @@
     return canon(syncDoc()) !== before;
   }
   const plain = o => ({ v: 1, m: obj(o.m), n: obj(o.n), q: obj(o.q), s: Array.isArray(o.s) ? o.s : [], l: o.l === undefined ? null : o.l, lt: +o.lt || 0, u: obj(o.u) });
+  const redraw = () => { renderToc(); if (!/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) render(false); };      // 글을 쓰는 중이면 차례만 고친다
   // 상자에서 받아 합치고, 합친 것이 상자의 것과 다르면 올린다. 그사이 다른 기기가 고쳤으면 다시 받아 합친다.
   async function syncOnce() {
     clearTimeout(pushTimer); pushTimer = null;
     for (let tries = 0; tries < 3; tries++) {
       const remote = await SYNC.pull('concepts');
       if (!SYNC.state.ok) return;
-      if (mergeRemote(remote)) { renderToc(); if (!/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) render(false); }
+      const solved = !!SOLVE && !!SYNC.peek && SOLVE.merge(SYNC.peek('solve'));     // 다른 기기에서 연 문제의 「새 문제」 표시를 지운다
+      if (mergeRemote(remote) || solved) redraw();
       if (remote && canon(syncDoc()) === canon(plain(remote))) return;
       if (await SYNC.push('concepts', syncDoc()) !== 'stale') return;
     }
@@ -288,20 +290,20 @@
     renderToc();
   }
 
-  /* ── 다음 단계: 풀이로 옮기기(steps.js) ── */
-  // 첫 예제는 펼쳐 두고, 둘째부터는 단계마다 눌러서 연다. 연 것은 화면을 다시 그려도 열어 두고, 다른 개념으로 가면 잊는다.
-  const opened = new Set();
+  /* ── 다음 단계: 풀이로 옮기기. 따라가는 예제는 steps.js, 혼자 써 보는 문제는 ../solve/ 에 있다 ── */
+  const SOLVE = window.SolveLog || null;      // 이 폴더만 떼어 열면 없다. 그때는 따라가기만 보인다
+  const isNew = id => !!SOLVE && SOLVE.of(id).some(p => SOLVE.isNew(p.id));
+  const NEW = '<span class="new">새 문제</span>';
   function stepsHTML(id) {
-    if (!STEPS[id]) return '';
+    const solve = SOLVE ? SOLVE.of(id) : [];
+    if (!STEPS[id] && !solve.length) return '';
     return `<section class="sec next"><p class="stage">다음 단계</p><h3>풀이로 옮기기</h3>
       <p class="qnote">확인 물음까지는 뜻을 보는 단계였습니다. 여기서는 그 뜻이 문제 풀이의 첫 줄로 바뀌는 모습을 따라갑니다. 뜻이 아직 흐리면 위를 다시 읽고 와도 됩니다.</p>
-      ${STEPS[id].map((x, n) => `<div class="walk"><h4>${n ? '먼저 써 보기' : '따라가기'}</h4>
-        ${n ? '<p class="qnote">종이에 먼저 써 봅니다. 답만 적지 말고 답이 나오기 전에 쓴 식도 남겨 둡니다. 한 단계씩 눌러 견주어 보고, 막히면 그 단계만 열어 봅니다.</p>' : ''}
+      ${(STEPS[id] || []).map(x => `<div class="walk"><h4>따라가기</h4>
         <p class="qt">${rich(x.text, false)}</p>${x.fig ? figureHTML(x.fig, false) : ''}
-        <ol>${x.steps.map(([txt, fig, name, ask], k) => {
-          const head = `<strong>${name || STAGE[k][0]}</strong> <span>${ask || STAGE[k][1]}</span>`, body = `<p>${rich(txt, false)}</p>${fig ? figureHTML(fig, true) : ''}`, key = id + ':' + n + ':' + k;
-          return `<li>${n ? `<details data-step="${key}"${opened.has(key) ? ' open' : ''}><summary>${head}</summary>${body}</details>` : `<p class="sh">${head}</p>${body}`}</li>`;
-        }).join('')}</ol></div>`).join('')}</section>`;
+        <ol>${x.steps.map(([txt, fig, name, ask], k) => `<li><p class="sh"><strong>${name || STAGE[k][0]}</strong> <span>${ask || STAGE[k][1]}</span></p><p>${rich(txt, false)}</p>${fig ? figureHTML(fig, true) : ''}</li>`).join('')}</ol></div>`).join('')}
+      ${solve.length ? `<div class="tosolve"><p>다 따라갔으면, 하루쯤 뒤에 설명을 덮고 비슷한 문제를 종이에 먼저 써 봅니다.</p>
+        <p>${solve.map((p, n) => `<a class="chip line" href="../solve/#p/${p.id}">먼저 써 보기${solve.length > 1 ? ' ' + (n + 1) : ''} →</a>${SOLVE.isNew(p.id) ? NEW : ''}`).join(' ')}</p></div>` : ''}</section>`;
   }
 
   /* ── 다시 볼 개념 표시와, 어디가 걸리는지 고르기 ── */
@@ -485,11 +487,12 @@
           <li>그림에 손잡이가 있으면 직접 움직여 봅니다. 무엇이 바뀌고 무엇이 그대로인지 봅니다.</li>
           <li>「숫자로 보기」는 눈으로만 읽지 말고 종이에 따라 써 봅니다.</li>
           <li>다 읽으면 아래쪽의 「확인 물음」을 골라 봅니다. 점수는 없고, 뜻을 잡았는지 스스로 보는 것입니다.</li>
-          ${withSteps.length ? '<li>「다음 단계: 풀이로 옮기기」가 붙은 개념은, 뜻을 잡은 다음에 예제를 한 단계씩 따라갑니다.</li>' : ''}
+          ${withSteps.length ? '<li>「다음 단계: 풀이로 옮기기」가 붙은 개념은, 뜻을 잡은 다음에 예제를 한 단계씩 따라갑니다. 하루쯤 뒤에는 「먼저 써 보기」에서 종이에 직접 씁니다.</li>' : ''}
           <li>막히면 ☆로 표시해 두고 넘어갑니다. 뒤의 개념을 읽고 돌아오면 풀리는 때가 많습니다.</li>
         </ol>
         <p><button type="button" class="go" data-read="${start}">${last ? `이어 읽기: ${rich(byId[start].term, false)}` : '처음부터 읽기'}</button></p>
         ${withSteps.length ? `<p class="nexts"><span>다음 단계가 있는 개념</span> ${withSteps.map(t => `<button type="button" class="chip" data-read="${t.id}">${rich(t.term, false)}</button>`).join('')}</p>` : ''}
+        ${SOLVE ? `<p class="nexts"><a class="chip line" href="../solve/">먼저 써 보기 →</a>${SOLVE.news().length ? NEW : ''}</p>` : ''}
       </div>
       ${recordHTML()}
       <h2 class="uh">단원 ${UNITS.length}개, 개념 ${TERMS.length}개</h2>
@@ -507,7 +510,7 @@
       const open = filtered || state.open.has(u.id);
       return `<details data-u="${u.id}"${open ? ' open' : ''}><summary><span>${u.name}</span><small>${rows.length}</small></summary><ul>${rows.map(t =>
         `<li><button type="button" class="trow${state.cur === t.id ? ' cur' : ''}" data-read="${t.id}"${state.cur === t.id ? ' aria-current="page"' : ''}>
-          <span>${marks.has(t.id) ? '<span class="star" aria-label="다시 볼 개념">★</span>' : ''}${rich(t.term, false)}</span>${STEPS[t.id] ? '<span class="ck nx">다음 단계</span>' : ''}${missed(t.id) ? '<span class="ck" aria-label="확인 물음에서 처음에 틀림">△</span>' : ''}${notes.has(t.id) ? '<span class="ck" aria-label="메모 있음">✎</span>' : ''}${seen.has(t.id) ? '<span class="ck" aria-label="열어 봄">✓</span>' : ''}</button></li>`).join('')}</ul></details>`;
+          <span>${marks.has(t.id) ? '<span class="star" aria-label="다시 볼 개념">★</span>' : ''}${rich(t.term, false)}</span>${isNew(t.id) ? NEW : STEPS[t.id] ? '<span class="ck nx">다음 단계</span>' : ''}${missed(t.id) ? '<span class="ck" aria-label="확인 물음에서 처음에 틀림">△</span>' : ''}${notes.has(t.id) ? '<span class="ck" aria-label="메모 있음">✎</span>' : ''}${seen.has(t.id) ? '<span class="ck" aria-label="열어 봄">✓</span>' : ''}</button></li>`).join('')}</ul></details>`;
     }).join('');
     return `<button type="button" class="trow homerow${state.cur ? '' : ' cur'}" data-home="1">읽는 법과 단원 한눈에</button>` +
       (groups || `<p class="empty">${state.onlyMarked && !q ? '표시한 개념이 없습니다. 「다시 볼 개념으로 표시」를 누른 개념과, 확인 물음에서 처음에 틀린 개념이 여기에 모입니다.' : '찾는 말이 없습니다. 다른 말로 찾아보세요.'}</p>`);
@@ -517,8 +520,6 @@
     $('#only').setAttribute('aria-pressed', state.onlyMarked);
   }
   document.addEventListener('toggle', e => {
-    const st = e.target.dataset && e.target.dataset.step;
-    if (st) { e.target.open ? opened.add(st) : opened.delete(st); return; }
     const u = e.target.dataset && e.target.dataset.u;
     if (!u || state.q.trim() || state.onlyMarked) return;
     e.target.open ? state.open.add(u) : state.open.delete(u);
@@ -623,7 +624,6 @@
   function applyRoute(h) {
     routeNow = h;
     for (const key in picked) delete picked[key];
-    opened.clear();
     const m = h.match(/^c\/(\w+)$/);
     if (h === 'problems') state.view = 'problems';
     else { state.view = 'read'; state.cur = m && byId[m[1]] ? m[1] : null; }
@@ -729,5 +729,6 @@
 
   $('#units').innerHTML = `<button type="button" class="u" data-unit="all">모두</button>` + UNITS.map(u => `<button type="button" class="u" data-unit="${u.id}">${u.name}</button>`).join('');
   applyRoute(location.hash.slice(1));
+  if (SOLVE) { SOLVE.watchNew(); SOLVE.watch(redraw); }
   if (SYNC) SYNC.ready.then(() => { if (SYNC.state.on) syncNow(); });
 })();

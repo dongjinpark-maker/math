@@ -211,6 +211,8 @@
       try { whole = await getWhole(); tell(true); return whole.docs[name] || null; }
       catch (e) { tell(false); return null; }
     },
+    // 방금 받은 것 가운데 다른 자료의 기록을 본다. 새로 받지 않는다
+    peek: function (name) { return (whole && whole.docs[name]) || null; },
     // 이 자료의 기록을 상자에 올린다. 먼저 pull 로 받아 합친 것이어야 한다. 'ok', 'stale'(그사이 바뀌었다), 'fail'
     push: async function (name, record, leaving) {
       if (!state.key || !whole) return 'fail';

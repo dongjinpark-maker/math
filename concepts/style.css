@@ -191,10 +191,14 @@ html[data-site] .uplink { display: inline-block; }
 .walk li { counter-increment: st; border-top: 1px solid var(--line); padding-top: 10px; }
 .walk li p { margin: 0; line-height: 1.95; }
 .walk li .figbox { margin-top: 8px; }
-.walk .sh::before, .walk summary strong::before { content: counter(st) ". "; font-weight: 600; }
-.walk .sh span, .walk summary span { color: var(--muted); font-size: .9rem; margin-left: 6px; }
-.walk summary { cursor: pointer; padding: 4px 0; }
-.walk details p { padding-top: 6px; }
+.walk .sh::before { content: counter(st) ". "; font-weight: 600; }
+.walk .sh span { color: var(--muted); font-size: .9rem; margin-left: 6px; }
+.tosolve { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.tosolve p { margin: 0; }
+a.chip { text-decoration: none; display: inline-block; }
+.new { background: var(--accent); color: var(--surface); border-radius: 999px; padding: 0 9px; font-size: .74rem; font-weight: 600; line-height: 1.7; white-space: nowrap; }
+.tosolve .new, .nexts .new { margin-left: 6px; }
+.trow .new { margin-left: auto; font-size: .7rem; }
 .ck.nx { border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; padding: 0 7px; font-size: .72rem; margin-left: auto; }
 .nexts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px !important; }
 .nexts > span { color: var(--muted); font-size: .9rem; }
