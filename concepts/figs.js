@@ -908,5 +908,161 @@
     }
   };
 
+  /* ── 삼각함수와 적분의 「따라가기」 그림 ── */
+  // 원점이 가운데인 원 하나. R은 원의 반지름이고, 가로와 세로의 눈금 너비가 같다
+  const PI = Math.PI;
+  const ring = (o, R = 1) => plot(Object.assign({ x: [-1.6 * R, 1.6 * R], y: [-1.3 * R, 1.3 * R], w: 300, h: 250, m: { l: 14, r: 14, t: 14, b: 14 } }, o,
+    { curves: [{ f: x => Math.sqrt(Math.max(0, R * R - x * x)), d: [-R, R], cls: 'c0', n: 200 }, { f: x => -Math.sqrt(Math.max(0, R * R - x * x)), d: [-R, R], cls: 'c0', n: 200 }].concat(o.curves || []) }));
+  // 중심에서 r만큼 떨어져 각 a에서 b까지(라디안) 도는 길. 화면의 점으로 적는다
+  const turn = (cx, cy, r, a, b) => { let d = ''; for (let i = 0; i <= 60; i++) { const t = a + (b - a) * i / 60; d += (i ? 'L' : 'M') + (cx + r * Math.cos(t)).toFixed(1) + ' ' + (cy - r * Math.sin(t)).toFixed(1); } return d; };
+
+  FIG.stback = {
+    draw() {
+      const cx = 150, cy = 120, L = 92, t = -210 * PI / 180, ex = cx + L * Math.cos(t), ey = cy - L * Math.sin(t), hx = cx + 46 * Math.cos(t), hy = cy - 46 * Math.sin(t);
+      const b = `<path d="M30 ${cy}H270M${cx} 14V226" class="ax"/><path d="M${cx} ${cy}H${cx + L}" class="c0"/><path d="M${cx} ${cy}L${ex.toFixed(1)} ${ey.toFixed(1)}" class="c1"/>
+        <path d="${turn(cx, cy, 46, 0, t)}" class="c2"/><path d="M${(hx - 8).toFixed(1)} ${(hy + 5).toFixed(1)}L${hx.toFixed(1)} ${hy.toFixed(1)}L${(hx + 2).toFixed(1)} ${(hy + 10).toFixed(1)}" class="c2"/>
+        <text x="${cx + L}" y="${cy - 7}" class="ft am">출발</text><text x="${(ex - 4).toFixed(1)}" y="${(ey - 7).toFixed(1)}" class="ft am">멈춘 선</text><text x="${cx + 40}" y="${cy + 48}" class="ft al">−210°</text>
+        <text x="236" y="34" class="ft am mut">제1</text><text x="64" y="34" class="ft am mut">제2</text><text x="64" y="212" class="ft am mut">제3</text><text x="236" y="212" class="ft am mut">제4</text>`;
+      return { svg: raw(300, 240, b, '오른쪽에서 출발해 시계 방향으로 210°를 돌아 왼쪽 위의 제2사분면에서 멈춘 선'), cap: '오른쪽에서 출발해 아래와 왼쪽을 지나, 왼쪽 위에서 멈춘다.' };
+    }
+  };
+  FIG.stsector = {
+    draw() {
+      const cx = 170, cy = 140, r = 104, a = 3 * PI / 4, px = cx + r * Math.cos(a), py = cy - r * Math.sin(a);
+      const arc = turn(cx, cy, r, 0, a);
+      const b = `<path d="${arc}L${cx} ${cy}Z" class="sh"/><path d="M${cx + r} ${cy}L${cx} ${cy}L${px.toFixed(1)} ${py.toFixed(1)}" class="c1"/><path d="${arc}" class="c2 thick"/><path d="${turn(cx, cy, 20, 0, a)}" class="c0"/>
+        <text x="${cx + r / 2}" y="${cy + 16}" class="ft am">4</text><text x="${cx + 12}" y="${cy - 24}" class="ft al">3π/4</text><text x="${cx + 52}" y="${cy - r + 4}" class="ft al">호의 길이 3π</text>`;
+      return { svg: raw(320, 166, b, '반지름 4, 중심각 3π/4인 부채꼴. 둥근 부분이 길이 3π인 호다.'), cap: '굵은 선이 호다. 길이는 4 × 3π/4 = 3π.' };
+    }
+  };
+  FIG.stpoint = {
+    draw() {
+      return {
+        svg: ring({ segs: [{ x1: 0, y1: 0, x2: 3, y2: -4, cls: 'c1' }, { x1: 3, y1: 0, x2: 3, y2: -4 }], pts: [{ x: 3, y: -4, lab: 'P(3, −4)', dx: 8, dy: 12 }],
+          texts: [{ x: 1.5, y: 0.35, t: '3', a: 'am' }, { x: 3.25, y: -2.1, t: '4' }, { x: 1.1, y: -2.5, t: '5', a: 'ae' }], xt: [], alt: '반지름이 5인 원과 그 위의 점 P(3, -4)' }, 5),
+        cap: '원점에서 P까지의 거리가 5이므로 P는 반지름이 5인 원 위에 있다.'
+      };
+    }
+  };
+  FIG.stsign = {
+    draw() {
+      const k = 0.94;
+      return {
+        svg: ring({ segs: [{ x1: -k, y1: k * 0.9, x2: k, y2: -k * 0.9, cls: 'c2' }], pts: [{ x: 0.743, y: -0.669 }],
+          texts: [{ x: -1.25, y: 1.08, t: '제2', a: 'am' }, { x: 1.25, y: 1.08, t: '제1', a: 'am' }, { x: -1.25, y: -1.18, t: '제3', a: 'am' }, { x: 1.25, y: -1.18, t: '제4', a: 'am' }], alt: '원점을 지나고 기울기가 음수인 선은 제2사분면과 제4사분면을 지난다. 그 가운데 x축 아래쪽은 제4사분면이다.' }),
+        cap: '원점을 지나고 기울기가 음수인 선은 제2, 제4사분면을 지난다. 찍은 점은 그 가운데 아래쪽에 있다.'
+      };
+    }
+  };
+  FIG.stcoswave = {
+    draw() {
+      return {
+        svg: plot({ x: [0, 2 * PI + 0.25], y: [-1.4, 1.5], h: 180, curves: [{ f: Math.cos, d: [0, 2 * PI] }], pts: [{ x: PI / 2, y: 0 }, { x: 3 * PI / 2, y: 0 }], xt: [[PI, ''], [2 * PI, '2π']], texts: [{ x: PI, y: 0.14, t: 'π', a: 'am' }], yt: [[1], [-1]], alt: 'y = cos x의 물결. 높이 1에서 출발해 x축을 두 번 지난다. 한 번은 0과 π 사이, 한 번은 π와 2π 사이다.' }),
+        cap: '높이 1에서 출발한 물결이 x축을 두 번 지난다.'
+      };
+    }
+  };
+  FIG.stquarter = {
+    draw() {
+      const t = Math.asin(0.25), c = Math.cos(t), s = 0.25;
+      return {
+        svg: ring({ segs: [{ x1: 0, y1: 0, x2: c, y2: s, cls: 'c1' }, { x1: c, y1: 0, x2: c, y2: s, cls: 'c2' }, { x1: 0, y1: 0, x2: -s, y2: c, cls: 'c1' }, { x1: 0, y1: c, x2: -s, y2: c, cls: 'c2' }],
+          pts: [{ x: c, y: s, lab: '처음 점', dx: 6, dy: -8 }, { x: -s, y: c, lab: '돌린 점', a: 'ae', dx: -8, dy: -6 }], alt: '처음 점의 세로 길이가, 직각만큼 돌린 점에서는 왼쪽으로 뻗은 가로 길이가 된다.' }),
+        cap: '붉은 두 길이가 같다. 처음 점에서는 위로 뻗은 세로였고, 돌린 점에서는 왼쪽으로 뻗은 가로다.'
+      };
+    }
+  };
+  FIG.stamp = {
+    draw() {
+      return {
+        svg: plot({ x: [0, 4.4], y: [-4.2, 6.2], h: 210, curves: [{ f: x => -4 * Math.cos(3 * x) + 1, n: 260 }], segs: [{ x1: 0, y1: 1, x2: 4.4, y2: 1, cls: 'dash2' }, { x1: PI / 3, y1: 1, x2: PI / 3, y2: 5, cls: 'c3' }, { x1: 2 * PI / 3, y1: 1, x2: 2 * PI / 3, y2: -3, cls: 'c3' }],
+          yt: [[1]], texts: [{ x: PI / 3 + 0.08, y: 2.7, t: '4' }, { x: 2 * PI / 3 + 0.08, y: -1.5, t: '4' }], alt: '바닥에서 출발해 가운데 높이 1의 위로 4, 아래로 4만큼 오르내리는 물결' }),
+        cap: '가운데 높이 1에서 위로 4, 아래로 4만큼 오르내린다.'
+      };
+    }
+  };
+  FIG.stcosline = {
+    draw() {
+      const X = [PI / 3, 5 * PI / 3];
+      return {
+        svg: plot({ x: [0, 2 * PI + 0.25], y: [-1.4, 1.5], h: 180, curves: [{ f: Math.cos, d: [0, 2 * PI] }, { f: () => 0.5, cls: 'c2' }], pts: X.map(x => ({ x, y: 0.5 })), segs: X.map(x => ({ x1: x, y1: 0, x2: x, y2: 0.5 })).concat([{ x1: PI, y1: -1.3, x2: PI, y2: 1.3 }]),
+          xt: [[2 * PI, '2π']], texts: [{ x: PI + 0.1, y: 0.1, t: 'π' }], yt: [[1], [0.5, '½'], [-1]], alt: 'y = cos x의 물결과 높이 1/2인 가로선. 바닥 π를 가운데 두고 양쪽에서 한 번씩 만난다.' }),
+        cap: '두 만나는 점은 바닥 x = π를 가운데 두고 대칭이다.'
+      };
+    }
+  };
+  FIG.stlaw = {
+    draw() {
+      const cx = 150, cy = 112, r = 92, P = [100, 210, 330].map(d => [cx + r * Math.cos(d * PI / 180), cy - r * Math.sin(d * PI / 180)]), q = P.map(p => p.map(v => v.toFixed(1)).join(' '));
+      const b = `<circle cx="${cx}" cy="${cy}" r="${r}" class="c0"/><path d="M${q[0]}L${q[1]}L${q[2]}Z" class="c1"/><path d="M${q[1]}L${q[2]}" class="c2 thick"/>
+        <text x="${P[0][0].toFixed(1)}" y="${(P[0][1] - 7).toFixed(1)}" class="ft am">A</text><text x="${(P[1][0] - 8).toFixed(1)}" y="${(P[1][1] + 10).toFixed(1)}" class="ft ae">B</text><text x="${(P[2][0] + 8).toFixed(1)}" y="${(P[2][1] + 10).toFixed(1)}" class="ft al">C</text>
+        <text x="${(P[0][0] + 3).toFixed(1)}" y="${(P[0][1] + 30).toFixed(1)}" class="ft am">60°</text><text x="${cx}" y="${(P[1][1] + 17).toFixed(1)}" class="ft am">6</text>`;
+      return { svg: raw(300, 214, b, '세 꼭짓점을 지나는 원 안의 삼각형 ABC. 각 A는 60°이고 마주 보는 변 BC의 길이는 6이다.'), cap: '굵은 변 BC가 각 A를 마주 본다. 둘레의 원이 외접원이다.' };
+    }
+  };
+  const corner = (u, ax, ay, c, b, deg) => { const t = deg * PI / 180; return [[ax + c * u, ay], [ax + b * u * Math.cos(t), ay - b * u * Math.sin(t)]]; };
+  FIG.stcosine = {
+    draw() {
+      const [B, C] = corner(22, 60, 176, 5, 8, 60);
+      const b = `<path d="M60 176L${B[0]} 176L${C[0].toFixed(1)} ${C[1].toFixed(1)}Z" class="c1"/><path d="M${B[0]} 176L${C[0].toFixed(1)} ${C[1].toFixed(1)}" class="c2 thick"/><path d="${turn(60, 176, 20, 0, PI / 3)}" class="c0"/>
+        <text x="50" y="186" class="ft ae">A</text><text x="${B[0] + 9}" y="186" class="ft al">B</text><text x="${C[0].toFixed(1)}" y="${(C[1] - 7).toFixed(1)}" class="ft am">C</text>
+        <text x="115" y="192" class="ft am">5</text><text x="94" y="98" class="ft ae">8</text><text x="86" y="166" class="ft al">60°</text><text x="${((B[0] + C[0]) / 2 + 9).toFixed(1)}" y="100" class="ft al">?</text>`;
+      return { svg: raw(260, 200, b, '두 변이 5와 8이고 그 사이의 각이 60°인 삼각형. 마주 보는 변 BC를 구한다.'), cap: '굵은 변 BC가 각 A를 마주 본다.' };
+    }
+  };
+  FIG.stobtuse = {
+    draw() {
+      const [B, C] = corner(22, 110, 130, 8, 5, 120);
+      const b = `<path d="M${C[0].toFixed(1)} 130H110" class="dash"/><path d="M110 130L${B[0]} 130L${C[0].toFixed(1)} ${C[1].toFixed(1)}Z" class="sh"/><path d="M110 130L${B[0]} 130L${C[0].toFixed(1)} ${C[1].toFixed(1)}Z" class="c1"/><path d="M${C[0].toFixed(1)} ${C[1].toFixed(1)}V130" class="c2"/>
+        <text x="112" y="147" class="ft am">A</text><text x="${B[0] + 8}" y="136" class="ft al">B</text><text x="${C[0].toFixed(1)}" y="${(C[1] - 7).toFixed(1)}" class="ft am">C</text>
+        <text x="200" y="147" class="ft am">8</text><text x="90" y="78" class="ft al">5</text><text x="118" y="122" class="ft al">120°</text><text x="98" y="124" class="ft ae">60°</text><text x="${(C[0] - 6).toFixed(1)}" y="88" class="ft ae">높이</text>`;
+      return { svg: raw(310, 158, b, '각 A가 120°인 삼각형. C에서 내린 높이는 밑변을 A 쪽으로 늘인 선 위에 떨어진다.'), cap: '높이는 밑변을 늘인 선까지 잰다. 거기 생긴 직각삼각형에서 A 쪽의 각은 60°다.' };
+    }
+  };
+  FIG.stint = {
+    draw() {
+      const f = x => 2 * x + 3;
+      return {
+        svg: plot({ x: [-0.6, 4.7], y: [-1, 13], h: 210, areas: [{ f, d: [1, 4] }], curves: [{ f }], segs: [{ x1: 1, y1: 0, x2: 1, y2: 5, cls: 'c0' }, { x1: 4, y1: 0, x2: 4, y2: 11, cls: 'c0' }, { x1: 0, y1: 5, x2: 1, y2: 5 }, { x1: 0, y1: 11, x2: 4, y2: 11 }], xt: [[1], [4]], yt: [[5], [11]], alt: '직선 y = 2x + 3과 x축 사이, x = 1부터 x = 4까지 색칠한 사다리꼴' }),
+        cap: '색칠한 사다리꼴의 나란한 두 변은 5와 11, 그 사이의 거리는 3이다.'
+      };
+    }
+  };
+  FIG.stspan = {
+    draw() {
+      const X = v => 40 + v * 48, bar = (a, c, y, t, cls) => `<path d="M${X(a)} ${y}H${X(c)}M${X(a)} ${y - 5}V${y + 5}M${X(c)} ${y - 5}V${y + 5}" class="${cls}"/><text x="${(X(a) + X(c)) / 2}" y="${y - 7}" class="ft am">${t}</text>`;
+      const b = `<path d="M20 100H300" class="ax"/>` + [0, 3, 5].map(v => `<path d="M${X(v)} 96V104" class="ax"/><text x="${X(v)}" y="118" class="ft am">${v}</text>`).join('') + bar(0, 5, 30, '9', 'c1') + bar(0, 3, 72, '?', 'c2') + bar(3, 5, 72, '4', 'c3');
+      return { svg: raw(320, 126, b, '위에는 0부터 5까지의 구간(값 9), 아래에는 0부터 3까지의 구간(값 ?)과 3부터 5까지의 구간(값 4)을 이어 그린 선'), cap: '아래의 두 구간을 이으면 위의 전체 구간이 된다.' };
+    }
+  };
+  FIG.starea = {
+    draw() {
+      const f = x => 3 * x * x - 12;
+      return {
+        svg: plot({ x: [-3, 3], y: [-14, 8], h: 210, areas: [{ f, d: [-2, 2], cls: 'neg' }], curves: [{ f }], pts: [{ x: -2, y: 0 }, { x: 2, y: 0 }], xt: [[-2, ''], [2, '']], texts: [{ x: -2.15, y: 0.8, t: '−2', a: 'ae' }, { x: 2.2, y: 0.8, t: '2' }, { x: 0.12, y: -13.6, t: '−12' }], alt: '곡선 y = 3x² − 12. -2와 2 사이에서 곡선과 x축으로 둘러싸인 부분을 색칠했다. 모두 x축 아래에 있다.' }),
+        cap: '색칠한 부분이 모두 x축 아래에 있다.'
+      };
+    }
+  };
+  FIG.stbetween = {
+    draw() {
+      const f = x => 6 * x, g = x => 3 * x * x;
+      return {
+        svg: plot({ x: [-0.8, 2.7], y: [-1.5, 15], h: 220, areas: [{ f, g, d: [0, 2] }], curves: [{ f: g }, { f, cls: 'c2' }], pts: [{ x: 0, y: 0 }, { x: 2, y: 12 }], segs: [{ x1: 1, y1: 3, x2: 1, y2: 6, cls: 'c3' }, { x1: 2, y1: 0, x2: 2, y2: 12 }], xt: [[1], [2]], alt: '곡선 y = 3x²과 직선 y = 6x. 0과 2 사이에서 직선이 위에 있고, x = 1에 높이 3부터 6까지 세로 띠를 세웠다.' }),
+        cap: 'x = 1에 세운 띠의 높이는 6 − 3이다. 직선이 위, 곡선이 아래다.'
+      };
+    }
+  };
+  FIG.stvel = {
+    draw() {
+      const f = t => 2 * t - 4;
+      return {
+        svg: plot({ x: [-0.4, 3.7], y: [-4.8, 3.4], h: 200, xl: 't', yl: 'v', areas: [{ f, d: [0, 2], cls: 'neg' }, { f, d: [2, 3] }], curves: [{ f, d: [0, 3.5] }], segs: [{ x1: 3, y1: 0, x2: 3, y2: 2 }, { x1: 0, y1: 2, x2: 3, y2: 2 }], xt: [[2], [3]], yt: [[2], [-4]],
+          texts: [{ x: 0.62, y: -1.5, t: '뒤로 4', a: 'am' }, { x: 3.08, y: 0.55, t: '앞으로 1' }], alt: '속도 v = 2t − 4의 그래프. t = 0일 때 -4, t = 3일 때 2다. t = 2에서 t축과 만나고, 그 전에는 아래, 그 뒤에는 위에 있다.' }),
+        cap: '뒤로 간 거리는 아래 삼각형의 넓이 4, 앞으로 간 거리는 위 삼각형의 넓이 1이다.'
+      };
+    }
+  };
+
   window.FIG = FIG;
 })();

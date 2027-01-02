@@ -1,12 +1,12 @@
 /* 먼저 써 보기. 색과 글꼴은 concepts/와 같다. 문제 하나만 한가운데에 두고, 다른 것은 눈에 띄지 않게 한다. */
 :root {
-  --paper: #f3f5f2; --surface: #ffffff; --ink: #1b2431; --muted: #5a6677; --line: #d5dbe1; --accent: #0b5cad;
+  --paper: #f3f5f2; --surface: #ffffff; --ink: #1b2431; --muted: #5a6677; --line: #d5dbe1; --accent: #0b5cad; --warn: #b3402a;
   --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   --font-display: "Noto Serif KR", "Nanum Myeongjo", "Batang", serif;
   --font-math: "STIX Two Text", "Cambria Math", "Times New Roman", serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { color-scheme: dark; --paper: #12161c; --surface: #1a2029; --ink: #e6eaf0; --muted: #9ba7b6; --line: #2d3743; --accent: #84b9f6; }
+  :root { color-scheme: dark; --paper: #12161c; --surface: #1a2029; --ink: #e6eaf0; --muted: #9ba7b6; --line: #2d3743; --accent: #84b9f6; --warn: #f0a391; }
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -64,6 +64,10 @@ html[data-site] .uplink { display: inline-block; }
 .fig { display: block; width: 100%; height: auto; }
 .fig .ax { stroke: var(--muted); stroke-width: 1; fill: none; }
 .fig .c1 { stroke: var(--accent); stroke-width: 2.2; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.fig .c2 { stroke: var(--warn); stroke-width: 1.8; fill: none; }
+.fig .c0 { stroke: var(--muted); stroke-width: 1.4; fill: none; opacity: .6; }
+.fig .sh { fill: var(--accent); opacity: .2; stroke: none; }
+.fig .neg { fill: var(--warn); opacity: .24; stroke: none; }
 .fig .dash { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; fill: none; }
 .fig .pt { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; }
 .fig .po { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }

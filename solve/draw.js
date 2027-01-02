@@ -158,6 +158,45 @@
       };
     }
   };
+  const PI = Math.PI;
+  FIG.stsinwave = {
+    draw() {
+      return {
+        svg: plot({ x: [0, 2 * PI + 0.25], y: [-1.5, 1.5], h: 180, curves: [{ f: Math.sin, d: [0, 2 * PI] }], pts: [{ x: PI / 2, y: 1 }, { x: 3 * PI / 2, y: -1 }], yt: [[1], [-1]], alt: 'y = sin x의 물결. 높이 0에서 출발해 꼭대기와 바닥을 한 번씩 지난다.' }),
+        cap: '높이 0에서 출발해 꼭대기를 지나고, 그다음에 바닥을 지난다.'
+      };
+    }
+  };
+  FIG.stturns = {
+    draw() {
+      const s = 0.4, c = Math.sqrt(1 - 0.16), R = x => Math.sqrt(Math.max(0, 1 - x * x));
+      return {
+        svg: plot({ x: [-1.6, 1.6], y: [-1.3, 1.3], w: 300, h: 250, m: { l: 14, r: 14, t: 14, b: 14 }, curves: [{ f: R, d: [-1, 1], cls: 'c0', n: 200 }, { f: x => -R(x), d: [-1, 1], cls: 'c0', n: 200 }],
+          segs: [{ x1: 0, y1: 0, x2: c, y2: s, cls: 'c1' }, { x1: 0, y1: 0, x2: -c, y2: -s, cls: 'c1' }, { x1: 0, y1: 0, x2: -s, y2: c, cls: 'c1' }, { x1: c, y1: 0, x2: c, y2: s, cls: 'c2' }, { x1: -c, y1: 0, x2: -c, y2: -s, cls: 'c2' }, { x1: 0, y1: c, x2: -s, y2: c, cls: 'c2' }],
+          pts: [{ x: c, y: s, lab: '처음 점' }, { x: -c, y: -s, lab: '반 바퀴 뒤', dx: 14, dy: 16 }, { x: -s, y: c, lab: '직각 뒤', a: 'ae', dx: -8, dy: -4 }], alt: '위로 뻗은 처음 점의 세로 길이는, 반 바퀴 더 돌면 아래로 뻗은 세로가 되고, 직각만큼 더 돌면 왼쪽으로 뻗은 가로가 된다.' }),
+        cap: '붉은 세 길이가 같다. 위로 뻗은 처음 세로가, 반 바퀴 뒤에는 아래로 뻗은 세로, 직각 뒤에는 왼쪽으로 뻗은 가로가 된다.'
+      };
+    }
+  };
+  FIG.stsinline = {
+    draw() {
+      const X = [PI / 6, 5 * PI / 6];
+      return {
+        svg: plot({ x: [0, 2 * PI + 0.25], y: [-1.4, 1.5], h: 180, curves: [{ f: Math.sin, d: [0, 2 * PI] }, { f: () => 0.5, cls: 'c2' }], pts: X.map(x => ({ x, y: 0.5 })), segs: X.map(x => ({ x1: x, y1: 0, x2: x, y2: 0.5 })),
+          xt: [], yt: [[1], [0.5, '½'], [-1]], texts: [{ x: PI + 0.1, y: 0.1, t: 'π' }, { x: 2 * PI, y: 0.12, t: '2π', a: 'am' }], alt: 'y = sin x의 물결과 높이 1/2인 가로선. 0과 π 사이에서 두 번 만나고, 그 사이에서 물결이 가로선보다 위에 있다.' }),
+        cap: '두 만나는 점 사이에서 물결이 가로선보다 위에 있다.'
+      };
+    }
+  };
+  FIG.stareas = {
+    draw() {
+      const f = x => 6 * x * x - 6 * x;
+      return {
+        svg: plot({ x: [-0.5, 2.5], y: [-3.4, 14], h: 220, areas: [{ f, d: [0, 1], cls: 'neg' }, { f, d: [1, 2] }], curves: [{ f }], segs: [{ x1: 2, y1: 0, x2: 2, y2: 12, cls: 'c0' }], pts: [{ x: 0, y: 0 }, { x: 1, y: 0 }], xt: [[1, ''], [2]], texts: [{ x: 1.04, y: -1.7, t: '1' }, { x: 2.05, y: 6, t: 'x = 2' }], alt: '곡선 y = 6x² − 6x와 직선 x = 2. 0과 1 사이의 x축 아래 부분과, 1과 2 사이의 x축 위 부분을 색칠했다.' }),
+        cap: '0과 1 사이의 부분은 x축 아래에, 1과 2 사이의 부분은 위에 있다.'
+      };
+    }
+  };
   // 문제와 함께 보일 때는 설명 글을 빼고 그림만 보인다
   const figure = (key, withCap) => {
     if (!FIG[key]) return '';
